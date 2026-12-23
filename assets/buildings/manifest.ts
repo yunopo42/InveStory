@@ -8,10 +8,10 @@ import type { BuildingLevel, BuildingType } from '@/shared/types';
 export const buildingImages: Record<BuildingType, Record<BuildingLevel, number>> = {
   bank: {
     1: require('./bank/bank_lv1.png'),
-    2: require('./bank/bank_lv1.png'),
-    3: require('./bank/bank_lv1.png'),
-    4: require('./bank/bank_lv1.png'),
-    5: require('./bank/bank_lv1.png'),
+    2: require('./bank/bank_lv2.png'),
+    3: require('./bank/bank_lv3.png'),
+    4: require('./bank/bank_lv4.png'),
+    5: require('./bank/bank_lv5.png'),
   },
   investment: {
     1: require('./investment/investment_lv1.png'),
