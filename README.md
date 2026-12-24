@@ -4,6 +4,39 @@ InveStory, harcama ve yatırımlarını kişisel bir izometrik köye dönüştü
 
 Proje şu an iskelet aşamasında: sekmeler, ortak tipler, depolama ve örnek veri hazır, özellikler geliştiriliyor.
 
+## Oyun fikri
+
+InveStory'nin iki amacı var: harcamayı kontrol etmek ve yatırımı takip etmek. Harcamalar köyde, yatırımlar ejderhanın ininde görünür.
+
+### Köy: harcama
+
+- Kullanıcı aylık parasını kategorilere ve yatırıma böler.
+- Market, restoran ve ulaşım binaları her 1.000 TL harcamada bir kat çıkar, en fazla 5 kat.
+- Bütçe imar iznidir. Bütçe içinde bina renkli ve yeşillikli, aşılınca gri betondur.
+- Kat çıkmak ödül değildir, harcamayı gösterir. Kutlama ya da ödül gibi sunulmaz.
+- Artan bütçe yatırıma ya da bütçesini aşan bir kategoriye aktarılabilir.
+- Banka, birikim hedeflerine yaklaştıkça büyür.
+- Bu üç harcama binası her ay baştan başlar. Geçmiş ayların kayıtları silinmez, yıl sonunda yıllık özet verilir.
+
+### Bütçe ve hedef sayfası
+
+- Kullanıcı her kategorinin aylık bütçesini ve birikim hedeflerini burada girer.
+- Bütçe girilmezse bina grileşmez, "bütçe belirle" uyarısı çıkar. Hedef girilmezse banka 1. seviyede kalır.
+- Bu sayfayı kimin yapacağı henüz belli değil.
+
+### Ejderhanın ini: yatırım
+
+- Köydeki yatırım binası, ejderhanın ininin girişidir.
+- Yatırım yaptıkça hazine ve ejderha büyür.
+- Her yatırım türünün kendi görünümü vardır: altın için altın dağı, döviz için para dağı, fon için mücevher.
+
+### Sonraya kalanlar
+
+- Farklı karakter seçme ve özelleştirme
+- Bütçe aşımında ceza, mühür ve yıkım
+
+Hesap kurallarının ayrıntısı `src/engine/README.md` dosyasındadır.
+
 ## Kurulum
 
 Node.js 22.13+, 24.3+ veya 26 (23 ve 25 desteklenmiyor)
