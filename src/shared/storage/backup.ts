@@ -120,6 +120,7 @@ const investment: Shape<Investment> = {
   currentValueKurus: notNegative,
   currency: optional(oneOf(currencyLabels)),
   currencyAmountCents: optional(positive),
+  goldCentigrams: optional(positive),
   accountId: optional(text),
   purchasedAt: day,
 };

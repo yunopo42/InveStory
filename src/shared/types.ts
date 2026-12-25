@@ -95,6 +95,23 @@ export interface ExchangeRate {
 /** Hiç alınamamış para birimi bulunmaz. */
 export type ExchangeRates = Partial<Record<CurrencyCode, ExchangeRate>>;
 
+/** Gram altının son alınan fiyatı. */
+export interface GoldPrice {
+  /** 1 gramın TL alış fiyatı (bozdurunca ele geçen), örneğin 6034.43. */
+  tryPerGram: number;
+  /** Fiyatın ait olduğu an, Türkiye saatiyle `YYYY-MM-DD HH:mm`. */
+  pricedAt: string;
+  /** Fiyatın kaynaktan alındığı an. */
+  fetchedAt: Timestamp;
+}
+
+/** Kaynaklardan son alınan fiyatlar. İkisi birbirinden bağımsız yenilenir. */
+export interface MarketPrices {
+  rates: ExchangeRates;
+  /** Hiç alınamadıysa `null`. */
+  gold: GoldPrice | null;
+}
+
 export interface Investment {
   id: string;
   name: string;
@@ -102,14 +119,19 @@ export interface Investment {
   /** Ödenen toplam tutar. */
   costKurus: Kurus;
   /**
-   * Bugünkü toplam değer. Kullanıcı girer; `currency` ve kuru varsa `FinanceProvider` günlük kurla
-   * hesaplar, kayıttaki değer yalnızca kur yokken kullanılır.
+   * Bugünkü toplam değer. Kullanıcı girer; aşağıdaki miktarlardan biri ve fiyatı varsa
+   * `FinanceProvider` hesaplar, kayıttaki değer yalnızca fiyat yokken kullanılır.
    */
   currentValueKurus: Kurus;
   /** Yalnızca `kind` `currency` iken ve `currencyAmountCents` ile birlikte. */
   currency?: CurrencyCode;
   /** Döviz miktarı, birimin yüzde biri cinsinden tam sayı. 100,50 USD = 10050. */
   currencyAmountCents?: number;
+  /**
+   * Gram altının miktarı, gramın yüzde biri cinsinden tam sayı. 2,50 gr = 250. Yalnızca `kind` `gold`
+   * iken; çeyrek ve bilezik gibi değeri elle girilen altında bulunmaz.
+   */
+  goldCentigrams?: number;
   /** Paranın çıktığı hesap. Yoksa varlık uygulamadan önce alınmıştır, hesapları etkilemez. */
   accountId?: string;
   purchasedAt: DateString;

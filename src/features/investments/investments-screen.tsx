@@ -18,7 +18,7 @@ import { treasureStage } from './treasure-stage';
 import { TreasureSummary } from './treasure-summary';
 
 export function InvestmentsScreen() {
-  const { records, rates, village } = useFinance();
+  const { records, prices, village } = useFinance();
   /** Hızlı işlem menüsü bu ekranı `?add=1` ile açar. */
   const { add } = useLocalSearchParams<{ add?: string }>();
   /** Açık form: bir yatırım düzenlenir, `'new'` yeni yatırım ekler. */
@@ -64,7 +64,7 @@ export function InvestmentsScreen() {
       ) : (
         <>
           <Appear order={0}>
-            <TreasureSummary investments={investments} rates={rates} level={level} />
+            <TreasureSummary investments={investments} prices={prices} level={level} />
           </Appear>
           <Appear order={1}>
             <ActionButton label="Yatırım ekle" icon="add" primary onPress={() => setEditing('new')} />

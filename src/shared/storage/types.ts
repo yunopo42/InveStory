@@ -4,6 +4,7 @@ import type {
   Contribution,
   ExchangeRates,
   Goal,
+  GoldPrice,
   Investment,
   Preferences,
   Transaction,
@@ -56,6 +57,12 @@ export interface Storage {
     /** Henüz kur alınmadıysa `null` döner. */
     get(): Promise<ExchangeRates | null>;
     set(rates: ExchangeRates): Promise<void>;
+  };
+  /** Son alınan gram altın fiyatı. Kurlar gibi yedeğe girmez. */
+  goldPrice: {
+    /** Henüz fiyat alınmadıysa `null` döner. */
+    get(): Promise<GoldPrice | null>;
+    set(price: GoldPrice): Promise<void>;
   };
   /** Bütün kayıtların yerine bunları koyar: yedekten yükleme ve hepsini silme. Yarıda kalmaz. */
   replaceAll(snapshot: Snapshot): Promise<void>;

@@ -1,5 +1,5 @@
 import { pilePictures } from '@/assets/images/places/manifest';
-import { formatCurrencyAmount } from '@/shared/finance/currency-value';
+import { formatCurrencyAmount, formatGrams } from '@/shared/finance/market-value';
 import { formatDate } from '@/shared/format/date';
 import { formatTl } from '@/shared/format/money';
 import type { Investment } from '@/shared/types';
@@ -43,11 +43,13 @@ export function InvestmentList({ investments, onSelect }: InvestmentListProps) {
   );
 }
 
-/** "Altın · 15.06.2026"; miktarı bilinen dövizde "100 USD · 15.06.2026". */
-function detail({ kind, currency, currencyAmountCents, purchasedAt }: Investment): string {
-  const what =
-    currency && currencyAmountCents
-      ? formatCurrencyAmount(currencyAmountCents, currency)
-      : kindLabels[kind];
-  return `${what} · ${formatDate(purchasedAt)}`;
+/** "Altın · 15.06.2026"; miktarı bilinende "2 gr · 15.06.2026" ya da "100 USD · 15.06.2026". */
+function detail(investment: Investment): string {
+  return `${amountText(investment) ?? kindLabels[investment.kind]} · ${formatDate(investment.purchasedAt)}`;
+}
+
+function amountText({ currency, currencyAmountCents, goldCentigrams }: Investment): string | null {
+  if (goldCentigrams) return formatGrams(goldCentigrams);
+  if (currency && currencyAmountCents) return formatCurrencyAmount(currencyAmountCents, currency);
+  return null;
 }

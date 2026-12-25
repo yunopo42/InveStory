@@ -3,16 +3,13 @@ import { storage } from '@/shared/storage';
 import type { CurrencyCode, DateString, ExchangeRate, ExchangeRates } from '@/shared/types';
 
 import { currencies } from './categories';
+import { requestJson, type Request } from './request-json';
 
-/** Ücretsizdir ve anahtar istemez: https://frankfurter.dev. Değişirse `RATE_SOURCE` da değişmeli. */
+/**
+ * Ücretsizdir ve anahtar istemez: https://frankfurter.dev
+ * Değişirse `market-value.ts` içindeki kaynak adı da değişmeli.
+ */
 const RATE_URL = 'https://api.frankfurter.dev/v1/latest';
-const TIMEOUT_MS = 10_000;
-
-/** `fetch`in kullandığımız kadarı. Testler kendi cevabını verir. */
-export type Request = (
-  url: string,
-  options: { signal: AbortSignal }
-) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
 
 /** Kaynağın cevabını denetler. Beklenen biçimde değilse ya da kur pozitif bir sayı değilse `null`. */
 export function readRate(
@@ -30,18 +27,8 @@ export function readRate(
 
 /** İnternet yoksa, cevap gecikirse ya da bozuksa `null`. */
 async function requestRate(currency: CurrencyCode, request: Request) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    const response = await request(`${RATE_URL}?base=${currency}&symbols=TRY`, {
-      signal: controller.signal,
-    });
-    return response.ok ? readRate(await response.json(), currency) : null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
+  const answer = await requestJson(`${RATE_URL}?base=${currency}&symbols=TRY`, request);
+  return readRate(answer, currency);
 }
 
 /** Cihazda saklanan son kurlar. Okunamazsa hiç kur yokmuş gibi davranılır. */

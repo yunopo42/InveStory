@@ -34,25 +34,44 @@ export function Field({ label, error, hint, children }: FieldProps & { children:
   );
 }
 
-export function TextField({ label, error, hint, style, ...inputProps }: FieldProps & TextInputProps) {
+interface TextFieldProps extends FieldProps, TextInputProps {
+  /** Alanın içinde, sağda duran birim: "gr". */
+  suffix?: string;
+}
+
+export function TextField({ label, error, hint, suffix, style, ...inputProps }: TextFieldProps) {
   const theme = useTheme();
+
+  const input = (
+    <TextInput
+      accessibilityLabel={label}
+      placeholderTextColor={theme.textSecondary}
+      style={[
+        styles.input,
+        {
+          color: theme.text,
+          backgroundColor: theme.backgroundElement,
+          borderColor: error ? theme.danger : theme.border,
+        },
+        suffix !== undefined && styles.withSuffix,
+        style,
+      ]}
+      {...inputProps}
+    />
+  );
 
   return (
     <Field label={label} error={error} hint={hint}>
-      <TextInput
-        accessibilityLabel={label}
-        placeholderTextColor={theme.textSecondary}
-        style={[
-          styles.input,
-          {
-            color: theme.text,
-            backgroundColor: theme.backgroundElement,
-            borderColor: error ? theme.danger : theme.border,
-          },
-          style,
-        ]}
-        {...inputProps}
-      />
+      {suffix === undefined ? (
+        input
+      ) : (
+        <View>
+          {input}
+          <View style={styles.suffix}>
+            <ThemedText themeColor="textSecondary">{suffix}</ThemedText>
+          </View>
+        </View>
+      )}
     </Field>
   );
 }
@@ -120,6 +139,17 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     fontFamily: BodyFont,
     fontSize: 16,
+  },
+  withSuffix: {
+    paddingRight: Spacing.five + Spacing.three,
+  },
+  suffix: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    right: Spacing.three,
+    justifyContent: 'center',
+    pointerEvents: 'none',
   },
   main: {
     minHeight: 76,

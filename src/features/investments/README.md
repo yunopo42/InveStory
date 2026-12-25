@@ -19,14 +19,18 @@ Yatırımlar bir ejderhanın inindeki hazine olarak görünür.
 
 ## Bugünkü değer
 
-- Altın, fon, hisse, kripto ve diğer türlerde değeri kullanıcı girer.
+- Fon, hisse, kripto ve diğer türlerde değeri kullanıcı girer.
+- Gram altında kullanıcı gramı yazar. Değer = gram × gram alış fiyatı (bozdurunca ele geçen), kuruşa yuvarlanır.
+- "Diğer altın" çeyrek ve bilezik gibi altınlardır, değeri kullanıcı girer. Gramı yazılmamış eski altın kayıtları da böyle açılır; kaç gram oldukları bilinemediği için çevrilmez.
 - Dövizde kullanıcı para birimini (USD, EUR, GBP) ve miktarı yazar. Değer = miktar × günlük kur, kuruşa yuvarlanır.
 - "Diğer" para biriminin kuru çekilmez, değeri kullanıcı girer. Para birimi yazılmamış eski kayıtlar da böyle açılır.
 - Kur [Frankfurter](https://frankfurter.dev)'dan günde en fazla bir kez alınır ve tarihiyle cihazda saklanır. Kur günlüktür, ekranda "canlı" yazılmaz; kaynağı ve günü yazılır.
-- İnternet yoksa son saklanan kur, o da yoksa kayıttaki değer kullanılır. Alınamayan kur, uygulama yeniden öne gelince tekrar istenir.
-- Kur `FinanceProvider` içinde uygulanır. Bu ekran, köy ve özetler bu yüzden aynı değeri gösterir.
+- Gram fiyatı Truncgil Finans'tan en fazla saatte bir alınır, tarih ve saatiyle saklanır. Saat Türkiye saatidir, cihaza göre çevrilmez. Kaynak, dosyasını yenilerken kısa süre yarım cevap verebilir; o zaman eski fiyat kalır, uygulama açıksa 15 saniyede bir yeniden istenir.
+- İki kaynak birbirinden bağımsızdır, biri çekilemezse öteki çalışır.
+- İnternet yoksa son saklanan fiyat, o da yoksa kayıttaki değer kullanılır. Alınamayan kur ya da fiyat, uygulama yeniden öne gelince tekrar istenir.
+- Fiyatlar `FinanceProvider` içinde uygulanır. Bu ekran, köy ve özetler bu yüzden aynı değeri gösterir.
 
-Kuru çeken ve saklayan kod `src/shared/finance/exchange-rates.ts`, hesap `src/shared/finance/currency-value.ts` dosyasındadır.
+Fiyatı çeken ve saklayan kod `src/shared/finance/exchange-rates.ts` ve `gold-price.ts`, hesap aynı klasördeki `market-value.ts` dosyasındadır.
 
 ## Dosyalar
 

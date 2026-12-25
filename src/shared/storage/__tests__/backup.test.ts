@@ -50,16 +50,18 @@ test('alınan yedek aynı kayıtları ve seviyeleri geri verir', () => {
   }
 });
 
-test('döviz miktarı yedekten geri gelir, bu alanı olmayan eski yedek de açılır', () => {
+test('döviz ve gram miktarı yedekten geri gelir, bu alanları olmayan eski yedek de açılır', () => {
   const dollars = {
     ...mockInvestments[0],
     kind: 'currency' as const,
     currency: 'USD' as const,
     currencyAmountCents: 10_050,
   };
-  const { backup } = changed((data) => (data.investments = [dollars, mockInvestments[1]]));
+  const grams = { ...mockInvestments[0], id: 'inv-gram', goldCentigrams: 250 };
+  const investments = [dollars, grams, mockInvestments[1]];
+  const { backup } = changed((data) => (data.investments = investments));
 
-  expect(backup?.snapshot.investments).toEqual([dollars, mockInvestments[1]]);
+  expect(backup?.snapshot.investments).toEqual(investments);
 });
 
 test('başka dosyaları ve yeni sürümün yedeğini reddeder', () => {
@@ -79,6 +81,8 @@ test.each<[string, (data: Record<string, any>) => void]>([
   ['bilinmeyen para birimi', (data) => (data.investments[0].currency = 'XYZ')],
   ['küsuratlı döviz miktarı', (data) => (data.investments[0].currencyAmountCents = 100.5)],
   ['sıfır döviz miktarı', (data) => (data.investments[0].currencyAmountCents = 0)],
+  ['küsuratlı gram', (data) => (data.investments[0].goldCentigrams = 2.5)],
+  ['eksi gram', (data) => (data.investments[0].goldCentigrams = -200)],
   ['eksik liste', (data) => delete data.goals],
   ['aynı kimlik', (data) => data.goals.push(data.goals[0])],
   ['seviye 9', (data) => (data.levels.castle = 9)],

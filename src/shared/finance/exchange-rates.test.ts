@@ -3,7 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { storage } from '@/shared/storage';
 import type { ExchangeRates } from '@/shared/types';
 
-import { readRate, readSavedRates, refreshRates, type Request } from './exchange-rates';
+import { readRate, readSavedRates, refreshRates } from './exchange-rates';
+import type { Request } from './request-json';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock')
