@@ -1,0 +1,137 @@
+<!doctype html>
+<meta charset="utf-8" />
+<script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js" } }</script>
+<script type="module">
+  // Uygulamadaki kameranın aynısıyla her modelin saydam zeminli resmini çeker (bkz. render.mjs).
+  import * as THREE from 'three';
+  import { GLTFLoader } from '/node_modules/three/examples/jsm/loaders/GLTFLoader.js';
+
+  THREE.ColorManagement.enabled = false;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 200);
+  const tilt = Math.PI / 3;
+  camera.position.set(90 * Math.sin(tilt) * Math.SQRT1_2, 90 * Math.cos(tilt), 90 * Math.sin(tilt) * Math.SQRT1_2);
+  camera.lookAt(0, 0, 0);
+
+  const loader = new GLTFLoader();
+  const colors = { glass: '#6FB1CC', lamp: '#FFE9BD', flag: '#F1E7D2' };
+  async function model(name) {
+    const { scene } = await loader.loadAsync(`/models/${name}.glb`);
+    scene.traverse((part) => {
+      if (!part.isMesh) return;
+      const flat = part.name in colors && part.name !== 'flag';
+      const shadow = part.name.startsWith('shadow');
+      part.material = new THREE.MeshBasicMaterial({
+        vertexColors: !flat,
+        color: colors[part.name] ?? '#FFFFFF',
+        transparent: shadow,
+        depthWrite: !shadow,
+        side: /wing|flag/.test(part.name) ? THREE.DoubleSide : THREE.FrontSide,
+      });
+      if (part.name === 'smoke') part.visible = false;
+    });
+    return scene;
+  }
+
+  /** `wings` 0 kapalı, 1 açık; `flap` kanat açısı. `DragonActor` ile aynı duruş. */
+  async function dragon({ wings = 1, flap = 0, tiltHead = 0, asleep = false, lift = 0, scale = 1, turn = Math.PI / 4 } = {}) {
+    const body = await model('dragon');
+    const part = (name) => body.getObjectByName(name);
+    const fold = (1 - wings) * 0.85;
+    part('wing_l').rotation.set(0, -fold * 0.9, fold * 0.55 - flap);
+    part('wing_r').rotation.set(0, fold * 0.9, -fold * 0.55 + flap);
+    for (const name of ['head', 'eyes_open', 'eyes_closed']) part(name).rotation.x = tiltHead;
+    part('eyes_open').visible = !asleep;
+    part('eyes_closed').visible = asleep;
+    body.rotation.y = turn;
+    body.scale.setScalar(scale);
+    body.position.y = lift;
+    const group = new THREE.Group();
+    group.add(body);
+    return group;
+  }
+
+  async function cloud(name, right, depth, height, scale) {
+    const all = await model('clouds');
+    const part = all.getObjectByName(name);
+    const group = new THREE.Group();
+    group.add(part);
+    group.scale.setScalar(scale);
+    group.position.set((right - depth) * Math.SQRT1_2, height, -(right + depth) * Math.SQRT1_2);
+    return group;
+  }
+
+  /** `ground`: zeminin ortasının resimde yukarıdan aşağıya oranı. */
+  async function shoot(name, items, { span, size = 512, ground = 0.7, background = null, type = 'image/webp', silhouette = false, offset = 0 }) {
+    const scene = new THREE.Scene();
+    if (background) scene.background = new THREE.Color(background);
+    for (const item of items) scene.add(item);
+    if (silhouette) scene.traverse((part) => { if (part.isMesh) part.material = new THREE.MeshBasicMaterial({ color: '#FFFFFF', side: THREE.DoubleSide }); });
+    renderer.setSize(size, size);
+    renderer.setClearColor('#000000', 0);
+    camera.left = -span / 2 + offset;
+    camera.right = span / 2 + offset;
+    camera.top = span * ground;
+    camera.bottom = -span * (1 - ground);
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+    const blob = await new Promise((resolve) => renderer.domElement.toBlob(resolve, type, 0.9));
+    await fetch(`/save/${name}`, { method: 'POST', body: blob });
+  }
+
+  const spans = { castle: 5.6, investment: 5.6, farm: 4.8 };
+  const kinds = ['castle', 'bank', 'treasury', 'investment', 'farm', 'market', 'restaurant', 'housing', 'transport', 'education', 'entertainment'];
+  const wanted = new URLSearchParams(location.search).get('only')?.split(',');
+  const on = (group) => !wanted || wanted.includes(group);
+
+  if (on('places')) {
+    for (const kind of kinds) {
+      for (let level = 1; level <= 5; level += 1) {
+        const items = [await model(`${kind}_lv${level}`)];
+        if (kind === 'investment') {
+          const guard = await dragon({ wings: 0.8, scale: 1.5 });
+          guard.position.set(0.1, 1.46, -0.55);
+          items.push(guard);
+        }
+        await shoot(`places/${kind}_${level}.webp`, items, { span: spans[kind] ?? 3.8 });
+      }
+    }
+    for (const kind of ['ship', 'tower', 'statue']) {
+      for (let stage = 1; stage <= 5; stage += 1) {
+        await shoot(`places/goal_${kind}_${stage}.webp`, [await model(`goal_${kind}_${stage}`)], { span: 3.8 });
+      }
+    }
+  }
+  if (on('scene')) {
+    await shoot('places/base.webp', [await model('base')], { span: 8, size: 960, ground: 0.4 });
+    for (const [i, name] of ['cloud_a', 'cloud_b', 'cloud_c'].entries()) {
+      await shoot(`places/cloud_${i + 1}.webp`, [await cloud(name, 0, 0, 0, 1)], { span: 3.6, size: 480, ground: 0.6 });
+    }
+    for (const kind of ['gold', 'currency', 'fund', 'stock', 'crypto', 'other']) {
+      await shoot(`places/pile_${kind}.webp`, [await model(`pile_${kind}`)], { span: 3.1, size: 420, ground: 0.64 });
+    }
+    await shoot('places/dragon_awake.webp', [await dragon({ wings: 1 })], { span: 2.2, size: 640, ground: 0.72 });
+    await shoot('places/dragon_asleep.webp', [await dragon({ wings: 0.05, tiltHead: 0.32, asleep: true })], { span: 2.2, size: 640, ground: 0.72 });
+    await shoot('places/dragon_face.webp', [await dragon({ wings: 0.9 })], { span: 0.92, size: 256, ground: 1.32 });
+    for (let i = 0; i < 12; i += 1) {
+      const flap = Math.sin((i / 12) * Math.PI * 2) * 0.6;
+      const lift = -Math.cos((i / 12) * Math.PI * 2) * 0.03;
+      await shoot(`frames/fly_${String(i).padStart(2, '0')}.png`, [await dragon({ flap, lift, tiltHead: -0.06 })], { span: 2.3, size: 320, ground: 0.7, type: 'image/png' });
+    }
+  }
+  if (on('icon')) {
+    const crest = async () => [
+      await dragon({ wings: 1, tiltHead: -0.04, scale: 1.5 }),
+      await cloud('cloud_a', -0.95, -1.5, 0.05, 0.95),
+      await cloud('cloud_b', 1.0, -1.6, 0.0, 1.0),
+      await cloud('cloud_c', 0.1, -2.2, -0.35, 1.25),
+    ];
+    const png = { type: 'image/png', size: 1024 };
+    await shoot('icon.png', await crest(), { ...png, span: 3.0, ground: 0.72, background: '#4FBAD6' });
+    await shoot('android-icon-foreground.png', await crest(), { ...png, span: 4.6, ground: 0.64 });
+    await shoot('android-icon-monochrome.png', [await dragon({ wings: 1, scale: 1.5 })], { ...png, span: 4.6, ground: 0.66, silhouette: true });
+    await shoot('splash-icon.png', [await dragon({ wings: 1, scale: 1.5 })], { ...png, size: 640, span: 3.2, ground: 0.72 });
+  }
+  await fetch('/done', { method: 'POST' });
+</script>
