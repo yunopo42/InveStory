@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { Preferences, VillageState } from '@/shared/types';
+import type { ExchangeRates, Preferences, VillageState } from '@/shared/types';
 
 import type { Repository, Storage } from './types';
 
@@ -55,6 +55,10 @@ export const asyncStorage: Storage = {
   preferences: {
     get: () => read<Preferences>('preferences'),
     set: (preferences) => write('preferences', preferences),
+  },
+  exchangeRates: {
+    get: () => read<ExchangeRates>('exchangeRates'),
+    set: (rates) => write('exchangeRates', rates),
   },
   replaceAll: (snapshot) =>
     inOrder(() =>

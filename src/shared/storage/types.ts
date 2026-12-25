@@ -2,6 +2,7 @@ import type {
   Account,
   Budget,
   Contribution,
+  ExchangeRates,
   Goal,
   Investment,
   Preferences,
@@ -49,6 +50,12 @@ export interface Storage {
     /** Henüz kaydedilmediyse `null` döner. */
     get(): Promise<Preferences | null>;
     set(preferences: Preferences): Promise<void>;
+  };
+  /** Son alınan döviz kurları. Kullanıcının kaydı değildir, yedeğe girmez. */
+  exchangeRates: {
+    /** Henüz kur alınmadıysa `null` döner. */
+    get(): Promise<ExchangeRates | null>;
+    set(rates: ExchangeRates): Promise<void>;
   };
   /** Bütün kayıtların yerine bunları koyar: yedekten yükleme ve hepsini silme. Yarıda kalmaz. */
   replaceAll(snapshot: Snapshot): Promise<void>;

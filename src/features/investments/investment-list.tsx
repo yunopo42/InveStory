@@ -1,4 +1,5 @@
 import { pilePictures } from '@/assets/images/places/manifest';
+import { formatCurrencyAmount } from '@/shared/finance/currency-value';
 import { formatDate } from '@/shared/format/date';
 import { formatTl } from '@/shared/format/money';
 import type { Investment } from '@/shared/types';
@@ -25,7 +26,7 @@ export function InvestmentList({ investments, onSelect }: InvestmentListProps) {
         <ListRow
           key={investment.id}
           title={investment.name}
-          detail={`${kindLabels[investment.kind]} · ${formatDate(investment.purchasedAt)}`}
+          detail={detail(investment)}
           picture={pilePictures[investment.kind]}
           onPress={() => onSelect(investment)}
           trailing={
@@ -40,4 +41,13 @@ export function InvestmentList({ investments, onSelect }: InvestmentListProps) {
       ))}
     </Card>
   );
+}
+
+/** "Altın · 15.06.2026"; miktarı bilinen dövizde "100 USD · 15.06.2026". */
+function detail({ kind, currency, currencyAmountCents, purchasedAt }: Investment): string {
+  const what =
+    currency && currencyAmountCents
+      ? formatCurrencyAmount(currencyAmountCents, currency)
+      : kindLabels[kind];
+  return `${what} · ${formatDate(purchasedAt)}`;
 }

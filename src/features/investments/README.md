@@ -17,6 +17,17 @@ Yatırımlar bir ejderhanın inindeki hazine olarak görünür.
 - Yatırım silinince yığın küçülür, kazanılan seviye geri düşmez.
 - Yatırım yoksa in boştur ve ejderha uyur.
 
+## Bugünkü değer
+
+- Altın, fon, hisse, kripto ve diğer türlerde değeri kullanıcı girer.
+- Dövizde kullanıcı para birimini (USD, EUR, GBP) ve miktarı yazar. Değer = miktar × günlük kur, kuruşa yuvarlanır.
+- "Diğer" para biriminin kuru çekilmez, değeri kullanıcı girer. Para birimi yazılmamış eski kayıtlar da böyle açılır.
+- Kur [Frankfurter](https://frankfurter.dev)'dan günde en fazla bir kez alınır ve tarihiyle cihazda saklanır. Kur günlüktür, ekranda "canlı" yazılmaz; kaynağı ve günü yazılır.
+- İnternet yoksa son saklanan kur, o da yoksa kayıttaki değer kullanılır. Alınamayan kur, uygulama yeniden öne gelince tekrar istenir.
+- Kur `FinanceProvider` içinde uygulanır. Bu ekran, köy ve özetler bu yüzden aynı değeri gösterir.
+
+Kuru çeken ve saklayan kod `src/shared/finance/exchange-rates.ts`, hesap `src/shared/finance/currency-value.ts` dosyasındadır.
+
 ## Dosyalar
 
 - `treasure.ts`: yığın boyları ve toplamlar

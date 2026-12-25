@@ -79,14 +79,37 @@ export interface Budget {
 
 export type InvestmentKind = 'gold' | 'currency' | 'stock' | 'fund' | 'crypto' | 'other';
 
+/** Günlük kuru çekilen para birimleri. */
+export type CurrencyCode = 'USD' | 'EUR' | 'GBP';
+
+/** Bir para biriminin son alınan günlük kuru. */
+export interface ExchangeRate {
+  /** 1 birimin TL karşılığı, örneğin 51.604. */
+  tryPerUnit: number;
+  /** Kurun ait olduğu gün. Hafta sonu ve tatilde son iş günüdür. */
+  date: DateString;
+  /** Kurun kaynaktan alındığı gün. */
+  fetchedOn: DateString;
+}
+
+/** Hiç alınamamış para birimi bulunmaz. */
+export type ExchangeRates = Partial<Record<CurrencyCode, ExchangeRate>>;
+
 export interface Investment {
   id: string;
   name: string;
   kind: InvestmentKind;
   /** Ödenen toplam tutar. */
   costKurus: Kurus;
-  /** Bugünkü toplam değer. Kullanıcı elle girer, piyasadan gelmez. */
+  /**
+   * Bugünkü toplam değer. Kullanıcı girer; `currency` ve kuru varsa `FinanceProvider` günlük kurla
+   * hesaplar, kayıttaki değer yalnızca kur yokken kullanılır.
+   */
   currentValueKurus: Kurus;
+  /** Yalnızca `kind` `currency` iken ve `currencyAmountCents` ile birlikte. */
+  currency?: CurrencyCode;
+  /** Döviz miktarı, birimin yüzde biri cinsinden tam sayı. 100,50 USD = 10050. */
+  currencyAmountCents?: number;
   /** Paranın çıktığı hesap. Yoksa varlık uygulamadan önce alınmıştır, hesapları etkilemez. */
   accountId?: string;
   purchasedAt: DateString;

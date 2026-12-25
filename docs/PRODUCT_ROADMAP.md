@@ -20,6 +20,7 @@ Her adım çalışan bir uygulama bırakır. İşaretli maddeler kodda vardır v
 - [x] Aylık kategori bütçesi
 - [x] Birikim hedefi ve hedefe para ekleme
 - [x] Her ekrandan hızlı işlem
+- [x] Döviz yatırımının değeri: miktar ve günlük kur (USD, EUR, GBP)
 - [ ] Tekrarlayan gelir ve gider
 - [ ] Kullanıcının kendi kategorileri
 - [ ] Özel dönemli bütçe
@@ -63,5 +64,5 @@ Her adım çalışan bir uygulama bırakır. İşaretli maddeler kodda vardır v
 
 ## Bilerek ertelenenler
 
-- **Canlı piyasa fiyatı.** Güvenilir ve lisanslı bir kaynak seçilene kadar değerleri kullanıcı girer, ekran bunun elle girildiğini yazar.
+- **Canlı piyasa fiyatı.** Döviz günlük kurla hesaplanır (Frankfurter), anlık değildir. Altın, hisse, fon ve kripto için güvenilir ve lisanslı bir kaynak seçilene kadar değerleri kullanıcı girer, ekran bunun elle girildiğini yazar.
 - **Yapay zekâ asistanı.** Para tarafı oturmadan başlanmaz.

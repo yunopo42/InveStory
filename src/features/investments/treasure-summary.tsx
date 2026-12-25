@@ -2,9 +2,10 @@ import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
 import { pilePictures } from '@/assets/images/places/manifest';
+import { rateOf, rateSourceText } from '@/shared/finance/currency-value';
 import { formatTl } from '@/shared/format/money';
 import { Radius, Spacing } from '@/shared/theme/theme';
-import type { BuildingLevel, Investment } from '@/shared/types';
+import type { BuildingLevel, ExchangeRates, Investment } from '@/shared/types';
 import { Card } from '@/shared/ui/card';
 import { LevelGems } from '@/shared/ui/level-gems';
 import { ThemedText } from '@/shared/ui/themed-text';
@@ -15,10 +16,11 @@ import { treasurePiles, treasureTotals } from './treasure';
 
 interface TreasureSummaryProps {
   investments: readonly Investment[];
+  rates: ExchangeRates;
   level: BuildingLevel;
 }
 
-export function TreasureSummary({ investments, level }: TreasureSummaryProps) {
+export function TreasureSummary({ investments, rates, level }: TreasureSummaryProps) {
   const { costKurus, profitKurus } = treasureTotals(investments);
 
   return (
@@ -51,10 +53,24 @@ export function TreasureSummary({ investments, level }: TreasureSummaryProps) {
         </ThemedText>
       </View>
       <ThemedText type="small" themeColor="textSecondary">
-        Bugünkü değeri sen girersin. Satmadığın sürece kâr ve zarar nakit sayılmaz.
+        {`${valueSource(investments, rates)} Satmadığın sürece kâr ve zarar nakit sayılmaz.`}
       </ThemedText>
     </Card>
   );
+}
+
+/** Bugünkü değerlerin nereden geldiği. */
+function valueSource(investments: readonly Investment[], rates: ExchangeRates): string {
+  const tracked = investments.filter((item) => item.kind === 'currency' && item.currency);
+  const dates = tracked.flatMap((item) => rateOf(item, rates)?.date ?? []);
+  return [
+    dates.length > 0 && `Döviz değeri: ${rateSourceText(...dates)}.`,
+    dates.length < tracked.length && 'Kuru alınamayan dövizde kayıttaki değer görünür.',
+    tracked.length === 0 && 'Bugünkü değeri sen girersin.',
+    tracked.length > 0 && tracked.length < investments.length && 'Diğer değerleri sen girersin.',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 function profitLabel(profitKurus: number): string {

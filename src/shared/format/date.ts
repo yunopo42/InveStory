@@ -24,6 +24,11 @@ export function parseDate(input: string): DateString | null {
   return `${match[3]}-${pad(month)}-${pad(day)}`;
 }
 
+/** Değer takvimde olan bir gün mü (`YYYY-MM-DD`). Dışarıdan gelen veriyi denetlemek için. */
+export function isDateString(value: unknown): value is DateString {
+  return typeof value === 'string' && parseDate(formatDate(value)) === value;
+}
+
 /** `2026-03-01` → `2026-02-28` */
 export function dayBefore(date: DateString): DateString {
   const [year, month, day] = date.split('-').map(Number);

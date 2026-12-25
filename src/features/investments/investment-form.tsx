@@ -1,15 +1,25 @@
 import { useState } from 'react';
 
 import { pilePictures } from '@/assets/images/places/manifest';
+import { currencies, currencyLabels } from '@/shared/finance/categories';
+import { formatCurrencyAmount, rateSourceText } from '@/shared/finance/currency-value';
 import { useFinance } from '@/shared/finance/finance-provider';
 import { today } from '@/shared/format/date';
 import { newId } from '@/shared/format/id';
+import { formatTl } from '@/shared/format/money';
 import type { Investment } from '@/shared/types';
 import { ChipPicker } from '@/shared/ui/chip-picker';
-import { AmountField, DateField, TextField } from '@/shared/ui/form-field';
+import { AmountField, DateField, Field, TextField } from '@/shared/ui/form-field';
 import { FormSheet } from '@/shared/ui/form-sheet';
+import { ThemedText } from '@/shared/ui/themed-text';
 
-import { initialValues, readForm, type FormErrors, type FormValues } from './form-values';
+import {
+  initialValues,
+  readCurrency,
+  readForm,
+  type FormErrors,
+  type FormValues,
+} from './form-values';
 import { kindLabels } from './kind-info';
 import { KIND_ORDER } from './treasure';
 
@@ -19,6 +29,11 @@ const kindOptions = KIND_ORDER.map((value) => ({
   picture: pilePictures[value],
 }));
 
+const currencyOptions = [
+  ...currencies.map((value) => ({ value, label: `${currencyLabels[value]} (${value})` })),
+  { value: '' as const, label: 'Diğer' },
+];
+
 interface InvestmentFormProps {
   /** Düzenlenecek yatırım. Yeni yatırım eklerken `null`. */
   investment: Investment | null;
@@ -26,11 +41,13 @@ interface InvestmentFormProps {
 }
 
 export function InvestmentForm({ investment, onClose }: InvestmentFormProps) {
-  const { balances, save, remove } = useFinance();
+  const { balances, rates, save, remove } = useFinance();
   // Kimlik form açılırken belirlenir; Kaydet'e iki kez basılsa da tek kayıt oluşur.
   const [id] = useState(() => investment?.id ?? newId('inv'));
   const [values, setValues] = useState(() => initialValues(investment, today()));
   const [errors, setErrors] = useState<FormErrors>({});
+
+  const currency = readCurrency(values, rates);
 
   const change =
     <K extends keyof FormValues>(field: K) =>
@@ -40,7 +57,7 @@ export function InvestmentForm({ investment, onClose }: InvestmentFormProps) {
     };
 
   const submit = async () => {
-    const result = readForm(values, today());
+    const result = readForm(values, today(), rates);
     if (!result.ok) {
       setErrors(result.errors);
       return false;
@@ -73,6 +90,29 @@ export function InvestmentForm({ investment, onClose }: InvestmentFormProps) {
         error={errors.name}
       />
       <ChipPicker label="Tür" options={kindOptions} selected={values.kind} onSelect={change('kind')} />
+      {values.kind === 'currency' && (
+        <ChipPicker
+          label="Para birimi"
+          options={currencyOptions}
+          selected={values.currency}
+          onSelect={change('currency')}
+        />
+      )}
+      {currency && (
+        <TextField
+          label={`Miktar (${currency.code})`}
+          placeholder="Örneğin 100"
+          keyboardType="decimal-pad"
+          value={values.currencyAmount}
+          onChangeText={change('currencyAmount')}
+          error={errors.currencyAmount}
+          hint={
+            currency.amountCents === null
+              ? undefined
+              : `${formatCurrencyAmount(currency.amountCents, currency.code)} olarak kaydedilir.`
+          }
+        />
+      )}
       <AmountField
         label="Ödenen tutar (TL)"
         placeholder="Örneğin 12.000"
@@ -94,14 +134,24 @@ export function InvestmentForm({ investment, onClose }: InvestmentFormProps) {
             : 'Ödenen tutar bu hesaptan düşülür.'
         }
       />
-      <AmountField
-        label="Bugünkü değer (TL)"
-        placeholder="Örneğin 13.500"
-        value={values.currentValue}
-        onChangeText={change('currentValue')}
-        error={errors.currentValue}
-        hint="Bu değeri sen girersin, piyasadan otomatik gelmez."
-      />
+      {currency?.rate ? (
+        <Field label="Bugünkü değer" hint={rateSourceText(currency.rate.date)}>
+          <ThemedText type="heading" accessibilityLiveRegion="polite">
+            {currency.valueKurus === null
+              ? 'Miktarı yazınca hesaplanır'
+              : formatTl(currency.valueKurus)}
+          </ThemedText>
+        </Field>
+      ) : (
+        <AmountField
+          label="Bugünkü değer (TL)"
+          placeholder="Örneğin 13.500"
+          value={values.currentValue}
+          onChangeText={change('currentValue')}
+          error={errors.currentValue}
+          hint={manualValueHint(values)}
+        />
+      )}
       <DateField
         label="Alış tarihi"
         value={values.purchasedAt}
@@ -111,4 +161,11 @@ export function InvestmentForm({ investment, onClose }: InvestmentFormProps) {
       />
     </FormSheet>
   );
+}
+
+/** Değer elle girilirken altında yazan açıklama. */
+function manualValueHint({ kind, currency }: FormValues): string {
+  if (kind !== 'currency') return 'Bu değeri sen girersin, piyasadan otomatik gelmez.';
+  if (currency === '') return 'Bu para biriminin kuru çekilmez, değeri sen girersin.';
+  return 'Kur henüz alınamadı. Değeri sen yaz, kur gelince kendiliğinden hesaplanır.';
 }

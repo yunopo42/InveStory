@@ -50,6 +50,18 @@ test('alınan yedek aynı kayıtları ve seviyeleri geri verir', () => {
   }
 });
 
+test('döviz miktarı yedekten geri gelir, bu alanı olmayan eski yedek de açılır', () => {
+  const dollars = {
+    ...mockInvestments[0],
+    kind: 'currency' as const,
+    currency: 'USD' as const,
+    currencyAmountCents: 10_050,
+  };
+  const { backup } = changed((data) => (data.investments = [dollars, mockInvestments[1]]));
+
+  expect(backup?.snapshot.investments).toEqual([dollars, mockInvestments[1]]);
+});
+
 test('başka dosyaları ve yeni sürümün yedeğini reddeder', () => {
   expect(readBackup('merhaba').error).toBe('Bu dosya bir yedek değil.');
   expect(readBackup('null').error).toBe("Bu dosya Dragon's Haven yedeği değil.");
@@ -64,6 +76,9 @@ test.each<[string, (data: Record<string, any>) => void]>([
   ['bilinmeyen kategori', (data) => (data.transactions[1].category = 'toString')],
   ['olmayan gün', (data) => (data.transactions[1].date = '2026-02-31')],
   ['olmayan ay', (data) => (data.budgets[0].month = '2026-13')],
+  ['bilinmeyen para birimi', (data) => (data.investments[0].currency = 'XYZ')],
+  ['küsuratlı döviz miktarı', (data) => (data.investments[0].currencyAmountCents = 100.5)],
+  ['sıfır döviz miktarı', (data) => (data.investments[0].currencyAmountCents = 0)],
   ['eksik liste', (data) => delete data.goals],
   ['aynı kimlik', (data) => data.goals.push(data.goals[0])],
   ['seviye 9', (data) => (data.levels.castle = 9)],
