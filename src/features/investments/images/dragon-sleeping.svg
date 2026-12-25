@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="200" viewBox="0 0 240 200">
+  <ellipse cx="120" cy="193" rx="104" ry="6" fill="#000000" fill-opacity="0.22"/>
+  <path d="M62 168 Q70 104 134 102 Q206 104 212 160 Q214 192 176 194 L80 194 Q58 192 62 168 Z" fill="#4E9F6D"/>
+  <path d="M95 117 L107 96 L114 117 Z" fill="#3B7F56"/>
+  <path d="M117 110 L129 89 L136 110 Z" fill="#3B7F56"/>
+  <path d="M139 110 L151 89 L158 110 Z" fill="#3B7F56"/>
+  <path d="M161 116 L173 95 L180 116 Z" fill="#3B7F56"/>
+  <path d="M180 128 L192 107 L199 128 Z" fill="#3B7F56"/>
+  <path d="M108 150 Q118 112 160 112 Q196 118 200 160 Q184 150 174 162 Q160 148 146 162 Q130 148 108 150 Z" fill="#3B7F56"/>
+  <path d="M160 113 L146 160 M162 113 L174 160" fill="none" stroke="#2C6142" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M208 150 C236 164 230 198 190 197 L96 197 L78 186 L96 182 L180 183 C202 184 206 172 200 164 Z" fill="#3B7F56"/>
+  <path d="M44 132 L30 104 L62 122 Z" fill="#F0DDB0"/>
+  <path d="M88 130 L98 102 L70 121 Z" fill="#F0DDB0"/>
+  <ellipse cx="66" cy="154" rx="42" ry="32" fill="#4E9F6D"/>
+  <ellipse cx="60" cy="170" rx="32" ry="17" fill="#6DB988"/>
+  <ellipse cx="48" cy="164" rx="2.8" ry="2.2" fill="#2C6142"/>
+  <ellipse cx="66" cy="164" rx="2.8" ry="2.2" fill="#2C6142"/>
+  <path d="M44 176 Q58 182 74 175" fill="none" stroke="#2C6142" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M36 148 Q44 156 52 148 M72 147 Q80 155 88 147" fill="none" stroke="#1D2A22" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M104 84 L116 84 L104 98 L116 98" fill="none" stroke="#CFC6E4" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M126 58 L142 58 L126 76 L142 76" fill="none" stroke="#CFC6E4" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M152 26 L172 26 L152 48 L172 48" fill="none" stroke="#CFC6E4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

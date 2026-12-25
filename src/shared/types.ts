@@ -15,15 +15,56 @@ export type MonthString = string;
 /** ISO 8601 zaman damgası, örneğin `2026-12-23T09:00:00.000Z`. */
 export type Timestamp = string;
 
+export type AccountKind = 'cash' | 'bank' | 'savings' | 'investment';
+
+export interface Account {
+  id: string;
+  name: string;
+  kind: AccountKind;
+  /** Kullanıcı hesabı eklerken içinde olan para. Eksi olabilir (kredi kartı borcu gibi). */
+  openingBalanceKurus: Kurus;
+}
+
 /** `other` hiçbir binaya bağlı değildir. */
-export type TransactionCategory = 'market' | 'restaurant' | 'transport' | 'other';
+export type TransactionCategory =
+  | 'market'
+  | 'restaurant'
+  | 'housing'
+  | 'transport'
+  | 'education'
+  | 'entertainment'
+  | 'other';
+
+export type IncomeSource =
+  | 'salary'
+  | 'scholarship'
+  | 'freelance'
+  | 'rent'
+  | 'dividend'
+  | 'investment'
+  | 'other';
 
 export interface Transaction {
   id: string;
   /** Tutar her zaman pozitiftir, yönü bu alan belirler. */
   type: 'income' | 'expense';
   amountKurus: Kurus;
+  /** Giderin kategorisi. Gelirde her zaman `other`. */
   category: TransactionCategory;
+  /** Yalnızca gelirde. */
+  incomeSource?: IncomeSource;
+  /** Yoksa varsayılan hesap. */
+  accountId?: string;
+  note?: string;
+  date: DateString;
+}
+
+/** Kullanıcının kendi hesapları arasındaki para hareketi. Gelir ya da gider değildir. */
+export interface Transfer {
+  id: string;
+  fromAccountId: string;
+  toAccountId: string;
+  amountKurus: Kurus;
   note?: string;
   date: DateString;
 }
@@ -44,33 +85,81 @@ export interface Investment {
   kind: InvestmentKind;
   /** Ödenen toplam tutar. */
   costKurus: Kurus;
-  /** Bugünkü toplam değer. */
+  /** Bugünkü toplam değer. Kullanıcı elle girer, piyasadan gelmez. */
   currentValueKurus: Kurus;
+  /** Paranın çıktığı hesap. Yoksa varlık uygulamadan önce alınmıştır, hesapları etkilemez. */
+  accountId?: string;
   purchasedAt: DateString;
 }
 
-/** Birikim burada tutulmaz; net birikimi `src/engine` hesaplar. */
+/** Hedefin köyde hangi yapı olarak yükseldiği. */
+export type GoalStructure = 'ship' | 'tower' | 'statue';
+
+/** Biriken tutar burada tutulmaz, `Contribution` kayıtlarından hesaplanır. */
 export interface Goal {
   id: string;
   title: string;
   targetKurus: Kurus;
   dueDate?: DateString;
+  /** Yoksa `statue`. */
+  structure?: GoalStructure;
 }
 
-export type BuildingType = 'bank' | 'investment' | 'market' | 'restaurant' | 'transport';
+/** Hedefe ayrılan para. Harcama değildir, para hesapta kalır. */
+export interface Contribution {
+  id: string;
+  goalId: string;
+  /** Hedeften geri alınan para eksidir. */
+  amountKurus: Kurus;
+  date: DateString;
+}
+
+/** Her harcama kategorisinin aynı adlı bir binası vardır. */
+export type SpendingBuildingType = Exclude<TransactionCategory, 'other'>;
+
+export type BuildingType =
+  | 'castle'
+  | 'bank'
+  | 'treasury'
+  | 'investment'
+  | 'farm'
+  | SpendingBuildingType;
 
 export type BuildingLevel = 1 | 2 | 3 | 4 | 5;
 
-export type BuildingCondition = 'good' | 'neglected';
+/** `no-budget` uyarı değildir: kullanıcı bu kategoriye henüz sınır koymamıştır. */
+export type BudgetStatus = 'no-budget' | 'on-track' | 'near-limit' | 'over-limit';
 
 export interface BuildingState {
   type: BuildingType;
   level: BuildingLevel;
-  condition: BuildingCondition;
+  /** Harcama binası olmayanlarda her zaman `on-track`. */
+  status: BudgetStatus;
+  /** Sonraki seviyenin ölçüsü. Son seviyede ya da tek ölçüsü olmayan binada `null`. */
+  next: { current: number; target: number } | null;
+}
+
+/** Para ile ilgisi olmayan tercihler. */
+export interface Preferences {
+  /** Boşsa "Köyüm" görünür. */
+  villageName: string;
+  /** İlk açılıştaki tanıtım izlendi ya da geçildi. */
+  tourDone: boolean;
+}
+
+export type DragonMood = 'happy' | 'calm' | 'excited' | 'concerned' | 'tired' | 'celebrating';
+
+export interface DragonState {
+  mood: DragonMood;
+  /** Ruh hâlinin sebebi olan hedef. */
+  goalId?: string;
+  /** Ruh hâlinin sebebi olan kategori. */
+  category?: TransactionCategory;
 }
 
 export interface VillageState {
   /** Her bina tam bir kez bulunur. */
   buildings: Record<BuildingType, BuildingState>;
+  dragon: DragonState;
   updatedAt: Timestamp;
 }

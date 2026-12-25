@@ -1,4 +1,14 @@
-import type { Budget, Goal, Investment, Transaction, VillageState } from '@/shared/types';
+import type {
+  Account,
+  Budget,
+  Contribution,
+  Goal,
+  Investment,
+  Preferences,
+  Transaction,
+  Transfer,
+  VillageState,
+} from '@/shared/types';
 
 export interface Repository<T extends { id: string }> {
   list(): Promise<T[]>;
@@ -8,15 +18,38 @@ export interface Repository<T extends { id: string }> {
   remove(id: string): Promise<void>;
 }
 
+/** Kullanıcının bütün kayıtları. */
+export interface Snapshot {
+  accounts: Account[];
+  transactions: Transaction[];
+  transfers: Transfer[];
+  budgets: Budget[];
+  investments: Investment[];
+  goals: Goal[];
+  contributions: Contribution[];
+  /** Yalnızca kazanılmış bina seviyeleri için gerekir. */
+  village: VillageState | null;
+}
+
 /** Ekranlar yalnızca bu arayüzü bilir. Supabase uygulaması da bunu karşılayacak. */
 export interface Storage {
+  accounts: Repository<Account>;
   transactions: Repository<Transaction>;
+  transfers: Repository<Transfer>;
   budgets: Repository<Budget>;
   investments: Repository<Investment>;
   goals: Repository<Goal>;
+  contributions: Repository<Contribution>;
   village: {
     /** Henüz kaydedilmiş bir köy yoksa `null` döner. */
     get(): Promise<VillageState | null>;
     set(state: VillageState): Promise<void>;
   };
+  preferences: {
+    /** Henüz kaydedilmediyse `null` döner. */
+    get(): Promise<Preferences | null>;
+    set(preferences: Preferences): Promise<void>;
+  };
+  /** Bütün kayıtların yerine bunları koyar: yedekten yükleme ve hepsini silme. Yarıda kalmaz. */
+  replaceAll(snapshot: Snapshot): Promise<void>;
 }

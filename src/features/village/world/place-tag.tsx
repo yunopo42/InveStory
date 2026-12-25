@@ -1,0 +1,95 @@
+import { Pressable, StyleSheet } from 'react-native';
+import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+
+import { Radius, Spacing } from '@/shared/theme/theme';
+import { useTheme } from '@/shared/theme/use-theme';
+import { Icon } from '@/shared/ui/icon';
+import { ThemedText } from '@/shared/ui/themed-text';
+import { ThemedView } from '@/shared/ui/themed-view';
+
+import { project, type Size, type View } from './camera';
+import { TAG_MIN_ZOOM, tagPoint, type Place } from './places';
+
+/** Etiketin ortalandığı kutu; kısa adlarda kenarları boştur, dokunmayı engellemez. */
+const WIDTH = 150;
+
+interface PlaceTagProps {
+  place: Place;
+  name: string;
+  /** Seviye ya da ilerleme; bulutların altındaki bölgede yoktur. */
+  detail?: string;
+  /** Ekran okuyucunun söylediği tam metin. */
+  label: string;
+  warning?: 'warning' | 'danger';
+  view: SharedValue<View>;
+  size: Size;
+  /** Etiketin genişliği yazıya göre değişir. */
+  onWidth: (width: number) => void;
+  onPress: () => void;
+}
+
+/** Binanın önündeki isim levhası. Ekran okuyucu ve klavye için köyün düğmesi de budur. */
+export function PlaceTag({ place, name, detail, label, warning, view, size, onWidth, onPress }: PlaceTagProps) {
+  const theme = useTheme();
+  const { x, y, half, tagMinZoom = TAG_MIN_ZOOM } = place;
+  const { width, height } = size;
+
+  const position = useAnimatedStyle(() => {
+    const current = view.get();
+    const { left, top } = project(tagPoint({ x, y, half }), current, { width, height });
+    return {
+      opacity: current.zoom < tagMinZoom ? 0 : 1,
+      transform: [{ translateX: left - WIDTH / 2 }, { translateY: top - 13 }],
+    };
+  });
+
+  return (
+    <Animated.View style={[styles.anchor, position]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={onPress}
+        onLayout={({ nativeEvent }) => onWidth(nativeEvent.layout.width)}>
+        <ThemedView
+          type="backgroundElement"
+          style={[styles.tag, { borderColor: warning ? theme[warning] : theme.border }]}>
+          <ThemedText type="label" numberOfLines={1} style={styles.name}>
+            {name}
+          </ThemedText>
+          {detail === undefined ? (
+            <Icon name="cloud" size={16} themeColor="textSecondary" />
+          ) : (
+            <ThemedText type="label" themeColor={warning ?? 'accent'}>
+              {detail}
+            </ThemedText>
+          )}
+        </ThemedView>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  anchor: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: WIDTH,
+    alignItems: 'center',
+    pointerEvents: 'box-none',
+  },
+  tag: {
+    maxWidth: WIDTH,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderBottomWidth: 3,
+    borderRadius: Radius.small,
+  },
+  name: {
+    flexShrink: 1,
+  },
+});

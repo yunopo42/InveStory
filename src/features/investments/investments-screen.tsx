@@ -1,5 +1,80 @@
-import { PlaceholderScreen } from '@/shared/ui/placeholder-screen';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+
+import { useFinance } from '@/shared/finance/finance-provider';
+import type { Investment } from '@/shared/types';
+import { ActionButton } from '@/shared/ui/action-button';
+import { Appear } from '@/shared/ui/appear';
+import { Card } from '@/shared/ui/card';
+import { CountUp } from '@/shared/ui/count-up';
+import { LoadStatus } from '@/shared/ui/load-status';
+import { SceneScreen } from '@/shared/ui/scene-screen';
+import { ThemedText } from '@/shared/ui/themed-text';
+
+import { InvestmentForm } from './investment-form';
+import { InvestmentList } from './investment-list';
+import { treasureTotals } from './treasure';
+import { treasureStage } from './treasure-stage';
+import { TreasureSummary } from './treasure-summary';
 
 export function InvestmentsScreen() {
-  return <PlaceholderScreen title="Yatırımlar" />;
+  const { records, village } = useFinance();
+  /** Hızlı işlem menüsü bu ekranı `?add=1` ile açar. */
+  const { add } = useLocalSearchParams<{ add?: string }>();
+  /** Açık form: bir yatırım düzenlenir, `'new'` yeni yatırım ekler. */
+  const [editing, setEditing] = useState<Investment | 'new' | null>(null);
+
+  if (!records || !village) return <LoadStatus />;
+
+  const { investments } = records;
+  const open = editing ?? (add ? 'new' : null);
+
+  const close = () => {
+    setEditing(null);
+    if (add) router.setParams({ add: undefined });
+  };
+
+  const { level } = village.buildings.investment;
+
+  return (
+    <SceneScreen
+      title="Hazinem"
+      hero={
+        investments.length > 0 && (
+          <CountUp type="hero" themeColor="onSky" kurus={treasureTotals(investments).valueKurus} />
+        )
+      }
+      note={
+        investments.length > 0
+          ? 'Yatırımlarının girdiğin bugünkü değeri.'
+          : 'Hazine henüz boş, ejderha uyuyor.'
+      }
+      stage={treasureStage(investments, level)}>
+      {investments.length === 0 ? (
+        <Appear order={0}>
+          <Card>
+            <ThemedText type="heading">Hazineni kurmaya başla</ThemedText>
+            <ThemedText>
+              Altın, döviz, fon ya da hisse: her tür burada ayrı bir yığın olur. İlkini ekleyince
+              ejderha uyanır.
+            </ThemedText>
+            <ActionButton label="İlk yatırımını ekle" primary onPress={() => setEditing('new')} />
+          </Card>
+        </Appear>
+      ) : (
+        <>
+          <Appear order={0}>
+            <TreasureSummary investments={investments} level={level} />
+          </Appear>
+          <Appear order={1}>
+            <ActionButton label="Yatırım ekle" icon="add" primary onPress={() => setEditing('new')} />
+          </Appear>
+          <Appear order={2}>
+            <InvestmentList investments={investments} onSelect={setEditing} />
+          </Appear>
+        </>
+      )}
+      {open && <InvestmentForm investment={open === 'new' ? null : open} onClose={close} />}
+    </SceneScreen>
+  );
 }

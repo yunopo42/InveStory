@@ -33,7 +33,7 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## Ekip kuralları
 
-InveStory, harcama ve yatırımları kişisel bir izometrik köye dönüştürür. Beş kişi paralel çalışır.
+InveStory (uygulamadaki adıyla Dragon's Haven) gelir, gider, yatırım ve birikimi 3D bir köye dönüştürür. Projeyi Yunus Emre, Sena ve Rana geliştirir. Katmanlar ve para kuralları `docs/TECHNICAL_ARCHITECTURE.md`, sıradaki işler `docs/PRODUCT_ROADMAP.md` dosyasındadır.
 
 ### Klasör sahipleri
 
@@ -41,50 +41,45 @@ InveStory, harcama ve yatırımları kişisel bir izometrik köye dönüştürü
 |---|---|
 | `src/features/village` | Yunus Emre |
 | `src/engine` | Sena |
-| `src/features/expenses` | Onur |
 | `src/features/investments` | Rana |
-| `src/features/auth`, `supabase` | Mehmet Ali |
-| `src/shared`, `src/app`, `package.json` ve diğer ayar dosyaları | Ortak |
+| `src/features/wallet`, `src/features/goals`, `src/features/auth`, `supabase`, `src/shared`, `src/app`, `assets/models`, `tools/models`, `docs`, `package.json` ve diğer ayar dosyaları | Ortak |
 
-### Bina sahipleri
+### Binalar
 
-Herkes kendi binasının klasörünü ve `assets/buildings/manifest.ts` içindeki o binaya ait satırları değiştirebilir. Başka binaların satırlarına dokunma.
+Köydeki binalar 3D modeldir ve `tools/models` içindeki kodla üretilir. `assets/models/*.glb` dosyalarını elle değiştirme; nasıl üretildikleri `tools/models/README.md` içindedir. Binaların yeri `src/features/village/world/layout.json` dosyasındadır, bunu hem uygulama hem model kodu okur.
 
-| Bina | Klasör | Sahibi |
-|---|---|---|
-| Banka | `assets/buildings/bank` | Yunus Emre |
-| Yatırım | `assets/buildings/investment` | Sena |
-| Market | `assets/buildings/market` | Onur |
-| Restoran | `assets/buildings/restaurant` | Rana |
-| Ulaşım | `assets/buildings/transport` | Mehmet Ali |
-
-Görseller `<bina>_lv<seviye>.png` biçiminde adlandırılır, örneğin `bank/bank_lv1.png`.
+`assets/buildings` altındaki 2D görseller uygulamada artık kullanılmıyor. Çizenlerin onayı olmadan silme: Banka Yunus Emre, Yatırım Sena, Market Onur, Restoran Rana, Ulaşım Mehmet Ali.
 
 ### Çalışma sınırları
 
-- Yalnızca kendi özelliğinin ve binanın klasörünü değiştir. Başka bir klasör gerekiyorsa önce sahibine sor.
+- Yalnızca kendi özelliğinin klasörünü değiştir. Başka bir klasör gerekiyorsa önce sahibine sor.
 - Özellikler birbirinin klasöründen import etmez. Ortak ihtiyaç `src/shared` altına gider.
 
 ### Kod kuralları
 
 - `src/app` dosyaları ince kalır: ekranı `src/features` altından dışa aktarır, mantık içermez.
 - Tutarlar kuruş cinsinden tam sayıdır (`Kurus`). TL'ye yalnızca ekranda gösterirken çevir.
-- Ekranlar AsyncStorage veya Supabase'i doğrudan çağırmaz, `@/shared/storage` kullanır.
+- Ekranlar kayıtları `useFinance()` ile okur ve yazar. AsyncStorage, Supabase ya da `@/shared/storage` doğrudan çağrılmaz.
+- Para hesabı `src/engine` içinde yapılır; ekran ve 3D sahne yalnızca sonucu gösterir.
 - Sekme değişikliği iki dosyada yapılır: `src/shared/ui/app-tabs.tsx` ve `app-tabs.web.tsx`.
-- Bina görselleri `assets/buildings/manifest.ts` üzerinden kullanılır.
+- 3D modeller `assets/models/manifest.ts`, resimleri `assets/images/places/manifest.ts` üzerinden kullanılır.
+- Ekranlar `@/shared/ui` parçalarıyla kurulur: sekmeler `SceneScreen`, formlar `FormSheet`, düğmeler `ActionButton`. Renk ve boşluk `@/shared/theme/theme` içinden gelir, ekrana elle renk yazılmaz.
+- Kalın yazı `fontWeight` ile değil `ThemedText` türüyle verilir (`heading`, `smallBold`); yazı tipinin kalını ayrı dosyadır.
+- Para ile ilgisi olmayan tercihler (köyün adı, tanıtımın izlenmesi) `usePreferences()` ile okunur ve yazılır.
+- Kayıtlara yeni alan ekleyince `src/shared/storage/backup.ts` içindeki denetime de ekle, yoksa yedekten geri gelmez.
 
 ### Branch kuralları
 
 - `main` dalına doğrudan push yapma.
-- Güncel `main`'den dal aç ve alanın önekini kullan: `village/`, `engine/`, `expenses/`, `investments/`, `auth/`, `shared/`. Örnek: `expenses/islem-formu`.
+- Güncel `main`'den dal aç ve alanın önekini kullan: `village/`, `engine/`, `wallet/`, `investments/`, `goals/`, `auth/`, `shared/`. Örnek: `wallet/islem-listesi`.
 - Dalları kısa ömürlü tut, `main`'i sık sık dalına al.
 
 ### PR kuralları
 
-- Her PR tek bir konuyu ele alır. Açıklamada neyin neden değiştiğini yaz, ekran değiştiyse görüntü ekle.
+- Açıklamada neyin neden değiştiğini yaz, ekran değiştiyse görüntü ekle.
 - PR açmadan önce `npm run lint`, `npm run typecheck` ve `npm test` çalıştır. CI geçmeden birleştirme.
-- En az bir onay gerekir. Başkasının klasörüne dokunan PR'ı o klasörün sahibi de onaylar.
-- Ortak alan değişikliklerini ayrı ve küçük bir PR ile yap, ekibe haber ver.
+- Onay beklemek zorunlu değildir. PR'ı açan kişi, CI geçince kendisi birleştirir.
+- Başkasının klasörüne ya da ortak alana dokunduysan ekibe haber ver.
 - `.env` dosyasını, anahtarları ve gerçek finansal verileri commit etme.
 
 <!-- BEGIN EXPO AGENT CLI MANAGED BLOCK -->

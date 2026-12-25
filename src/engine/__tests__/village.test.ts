@@ -1,209 +1,250 @@
 import { calculateVillage, type VillageInput } from '@/engine';
-import { mockBudgets, mockGoals, mockInvestments, mockTransactions, mockVillage } from '@/shared/mock';
-import type { Budget, BuildingLevel, Goal, Investment, Transaction, VillageState } from '@/shared/types';
+import {
+  mockAccounts,
+  mockBudgets,
+  mockContributions,
+  mockGoals,
+  mockInvestments,
+  mockTransactions,
+  mockTransfers,
+} from '@/shared/mock';
+import type { Budget, Goal, Investment, InvestmentKind, Transaction, VillageState } from '@/shared/types';
 
 const NOW = '2026-12-23T09:00:00.000Z';
 
 function village(input: Partial<VillageInput> = {}): VillageState {
   return calculateVillage({
+    accounts: [],
     transactions: [],
+    transfers: [],
     budgets: [],
     investments: [],
     goals: [],
+    contributions: [],
     previousVillage: null,
     now: NOW,
     ...input,
   });
 }
 
-const income = (tl: number): Transaction => ({
-  id: `income-${tl}`,
+let nextId = 0;
+const id = () => `id-${nextId++}`;
+
+const income = (tl: number, date = '2026-12-01'): Transaction => ({
+  id: id(),
   type: 'income',
   amountKurus: tl * 100,
   category: 'other',
-  date: '2026-12-01',
+  date,
 });
 
-const expense = (tl: number, override: Partial<Transaction> = {}): Transaction => ({
-  id: `expense-${tl}`,
+const expense = (tl: number, date = '2026-12-05', category: Transaction['category'] = 'market'): Transaction => ({
+  id: id(),
   type: 'expense',
   amountKurus: tl * 100,
-  category: 'market',
-  date: '2026-12-05',
-  ...override,
+  category,
+  date,
 });
 
-const budget = (tl: number, override: Partial<Budget> = {}): Budget => ({
-  id: 'budget',
-  category: 'market',
+const budget = (tl: number, month = '2026-12', category: Budget['category'] = 'market'): Budget => ({
+  id: id(),
+  category,
   limitKurus: tl * 100,
-  month: '2026-12',
-  ...override,
+  month,
 });
 
-const goal = (tl: number): Goal => ({ id: `goal-${tl}`, title: 'Hedef', targetKurus: tl * 100 });
+const goal: Goal = { id: 'goal', title: 'Gezi', targetKurus: 100_000 };
 
-const investment = (costTl: number, valueTl = costTl): Investment => ({
-  id: `inv-${costTl}`,
-  name: 'Altın',
-  kind: 'gold',
+const contribution = (tl: number, date: string) => ({ id: id(), goalId: 'goal', amountKurus: tl * 100, date });
+
+const investment = (kind: InvestmentKind, costTl = 100): Investment => ({
+  id: id(),
+  name: kind,
+  kind,
   costKurus: costTl * 100,
-  currentValueKurus: valueTl * 100,
+  currentValueKurus: costTl * 100,
   purchasedAt: '2026-12-02',
 });
 
-function previousBank(level: BuildingLevel): VillageState {
-  return {
-    ...mockVillage,
-    buildings: { ...mockVillage.buildings, bank: { type: 'bank', level, condition: 'good' } },
-  };
-}
-
-test('hiç kayıt ve önceki köy yoksa bütün binalar 1. seviyede ve iyi durumdadır', () => {
-  expect(village()).toEqual({
-    buildings: {
-      bank: { type: 'bank', level: 1, condition: 'good' },
-      investment: { type: 'investment', level: 1, condition: 'good' },
-      market: { type: 'market', level: 1, condition: 'good' },
-      restaurant: { type: 'restaurant', level: 1, condition: 'good' },
-      transport: { type: 'transport', level: 1, condition: 'good' },
-    },
-    updatedAt: NOW,
-  });
+test('kayıt yoksa bütün binalar 1. seviyededir, ejderha sakindir', () => {
+  const { buildings, dragon, updatedAt } = village();
+  expect(Object.keys(buildings)).toHaveLength(11);
+  expect(Object.values(buildings).every((item) => item.level === 1)).toBe(true);
+  expect(buildings.market.status).toBe('no-budget');
+  expect(buildings.bank.status).toBe('on-track');
+  expect(dragon).toEqual({ mood: 'calm' });
+  expect(updatedAt).toBe(NOW);
 });
 
 test('örnek verilerden köyü hesaplar', () => {
-  const { buildings } = village({
+  const { buildings, dragon } = village({
+    accounts: mockAccounts,
     transactions: mockTransactions,
+    transfers: mockTransfers,
     budgets: mockBudgets,
     investments: mockInvestments,
     goals: mockGoals,
+    contributions: mockContributions,
   });
-  expect(buildings.bank).toEqual({ type: 'bank', level: 2, condition: 'good' });
+  expect(buildings.bank.level).toBe(5);
+  expect(buildings.farm.level).toBe(2);
   expect(buildings.investment.level).toBe(3);
-  expect(buildings.market).toEqual({ type: 'market', level: 1, condition: 'good' });
+  expect(buildings.market).toMatchObject({ level: 2, status: 'on-track' });
+  expect(buildings.housing).toMatchObject({ level: 1, status: 'no-budget' });
+  expect(dragon.mood).toBe('happy');
 });
 
 test('geçersiz zamanda hata verir', () => {
   expect(() => village({ now: 'dün' })).toThrow(RangeError);
 });
 
+describe('harcama binaları', () => {
+  test('ne kadar harcandığı seviyeyi artırmaz', () => {
+    const budgets = [budget(1000)];
+    const levels = [1, 900, 90_000].map(
+      (tl) => village({ budgets, transactions: [expense(tl)] }).buildings.market.level
+    );
+    expect(levels).toEqual([2, 2, 2]);
+    expect(village({ transactions: [expense(90_000)] }).buildings.market.level).toBe(1);
+  });
+
+  test('bütçe içinde kapanan aylar seviye kazandırır', () => {
+    const months = ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'];
+    const level = (count: number) =>
+      village({ budgets: months.slice(0, count).map((month) => budget(500, month)) }).buildings.market;
+    expect(level(1)).toMatchObject({ level: 3, next: { current: 1, target: 3 } });
+    expect(level(2).level).toBe(3);
+    expect(level(3).level).toBe(4);
+    expect(level(6)).toMatchObject({ level: 5, next: null });
+  });
+
+  test('aşılan ay ve bitmemiş ay sayılmaz', () => {
+    const budgets = [budget(500, '2026-11'), budget(500)];
+    const { market } = village({ budgets, transactions: [expense(501, '2026-11-10')] }).buildings;
+    expect(market).toMatchObject({ level: 2, next: { current: 0, target: 1 } });
+  });
+
+  test.each([
+    [799, 'on-track'],
+    [800, 'near-limit'],
+    [1000, 'near-limit'],
+    [1000.01, 'over-limit'],
+  ])('1.000 TL bütçede %d TL harcama: %s', (spent, status) => {
+    const input = { budgets: [budget(1000)], transactions: [expense(spent)] };
+    expect(village(input).buildings.market.status).toBe(status);
+  });
+
+  test('bütçe aşılınca seviye düşmez', () => {
+    const budgets = [budget(500, '2026-11'), budget(500)];
+    const { market } = village({ budgets, transactions: [expense(9000)] }).buildings;
+    expect(market).toMatchObject({ level: 3, status: 'over-limit' });
+  });
+
+  test('ay Türkiye saatine göre değişir', () => {
+    const input = { transactions: [expense(4000)], budgets: [budget(1000)] };
+    expect(village({ ...input, now: '2026-12-31T20:59:59.000Z' }).buildings.market.status).toBe('over-limit');
+    expect(village({ ...input, now: '2026-12-31T21:00:00.000Z' }).buildings.market.status).toBe('no-budget');
+  });
+});
+
 describe('banka', () => {
   test.each([
-    [0, 1],
-    [249, 1],
-    [250, 2],
-    [499, 2],
-    [500, 3],
-    [750, 4],
-    [999, 4],
-    [1000, 5],
-    [5000, 5],
-  ])('1.000 TL hedefte %i TL birikim %i. seviyedir', (saved, level) => {
-    const input = { transactions: [income(saved)], goals: [goal(400), goal(600)] };
-    expect(village(input).buildings.bank.level).toBe(level);
+    [499, 1],
+    [500, 2],
+    [1000, 3],
+    [2990, 3],
+    [3000, 4],
+    [6000, 5],
+  ])('aylık 1.000 TL giderde %i TL birikim %i. seviyedir', (saved, level) => {
+    const transactions = [income(saved + 1000, '2026-11-01'), expense(1000, '2026-11-05')];
+    expect(village({ transactions }).buildings.bank.level).toBe(level);
   });
 
-  test('hedef yoksa ya da hedef toplamı sıfırsa 1. seviyededir', () => {
-    expect(village({ transactions: [income(1000)] }).buildings.bank.level).toBe(1);
-    expect(village({ transactions: [income(1000)], goals: [goal(0)] }).buildings.bank.level).toBe(1);
+  test('gider kaydı yoksa ölçülemez, 1. seviyede kalır', () => {
+    expect(village({ transactions: [income(90_000)] }).buildings.bank.level).toBe(1);
   });
 
-  test('kazanılan seviye düşmez, daha yükseği kazanılınca artar', () => {
-    const previousVillage = previousBank(3);
-    expect(village({ previousVillage }).buildings.bank.level).toBe(3);
-    expect(village({ previousVillage, goals: [goal(1000)] }).buildings.bank.level).toBe(3);
-    expect(
-      village({ previousVillage, goals: [goal(1000)], transactions: [income(1000)] }).buildings.bank.level
-    ).toBe(5);
-  });
-
-  test('birikim eksideyken bakımsızdır, sıfıra çıkınca düzelir', () => {
-    const goals = [goal(1000)];
-    expect(village({ goals, transactions: [income(100), expense(101)] }).buildings.bank).toEqual({
-      type: 'bank',
-      level: 1,
-      condition: 'neglected',
-    });
-    expect(village({ goals, transactions: [income(100), expense(100)] }).buildings.bank.condition).toBe('good');
-  });
-
-  test('yatırım alımı birikimi azaltmaz', () => {
-    const input = { transactions: [income(1000)], goals: [goal(1000)], investments: [investment(900)] };
-    expect(village(input).buildings.bank).toEqual({ type: 'bank', level: 5, condition: 'good' });
-  });
-});
-
-describe('harcama binaları', () => {
-  test.each([
-    [1, 1],
-    [1000, 1],
-    [1000.01, 2],
-    [2300, 3],
-    [5000, 5],
-    [7000, 5],
-  ])('%d TL harcama %i kattır', (spent, level) => {
-    expect(village({ transactions: [expense(spent)] }).buildings.market.level).toBe(level);
-  });
-
-  test('bütçeye eşit harcamada renkli, aşınca gridir', () => {
-    const budgets = [budget(2000)];
-    expect(village({ budgets, transactions: [expense(2000)] }).buildings.market.condition).toBe('good');
-    expect(village({ budgets, transactions: [expense(2000.01)] }).buildings.market.condition).toBe('neglected');
-  });
-
-  test('bütçe yoksa kat çıkar ama gri olmaz', () => {
-    const input = { transactions: [expense(9000)], budgets: [budget(1, { month: '2026-11' })] };
-    expect(village(input).buildings.market).toEqual({ type: 'market', level: 5, condition: 'good' });
-  });
-
-  test('her kategori yalnızca kendi binasını etkiler', () => {
-    const transactions = [
-      expense(2000, { category: 'restaurant' }),
-      expense(3000, { category: 'transport' }),
-      expense(4000, { category: 'other' }),
+  test('yatırım hesabındaki para acil durum parası sayılmaz', () => {
+    const accounts = [
+      { id: 'broker', name: 'Aracı kurum', kind: 'investment' as const, openingBalanceKurus: 9_000_000 },
     ];
-    const { buildings } = village({ transactions });
-    expect(buildings.market.level).toBe(1);
-    expect(buildings.restaurant.level).toBe(2);
-    expect(buildings.transport.level).toBe(3);
-  });
-
-  test('yeni ayda 1. kattan ve renkli başlar, ay Türkiye saatine göre değişir', () => {
-    const input = {
-      transactions: [expense(4000)],
-      budgets: [budget(1000)],
-      previousVillage: mockVillage,
-    };
-    expect(village({ ...input, now: '2026-12-31T20:59:59.000Z' }).buildings.market).toEqual({
-      type: 'market',
-      level: 4,
-      condition: 'neglected',
-    });
-    expect(village({ ...input, now: '2026-12-31T21:00:00.000Z' }).buildings.market).toEqual({
-      type: 'market',
-      level: 1,
-      condition: 'good',
-    });
+    expect(village({ accounts, transactions: [expense(1000)] }).buildings.bank.level).toBe(1);
   });
 });
 
-describe('yatırım', () => {
-  test.each([
-    [1, 2],
-    [9999, 2],
-    [10000, 3],
-    [25000, 4],
-    [50000, 5],
-  ])('%i TL yatırım %i. seviyedir', (cost, level) => {
-    expect(village({ investments: [investment(cost)] }).buildings.investment.level).toBe(level);
+describe('diğer binalar', () => {
+  test('çiftlik gelir yazılan ayları, hazine artıda kapanan ayları sayar', () => {
+    const transactions = [
+      income(100, '2026-10-01'),
+      expense(50, '2026-10-02'),
+      income(100, '2026-11-01'),
+      expense(150, '2026-11-02'),
+      income(100),
+    ];
+    const { farm, treasury } = village({ transactions }).buildings;
+    expect(farm.level).toBe(3);
+    expect(treasury).toMatchObject({ level: 2, next: { current: 1, target: 3 } });
   });
 
-  test('değer kaybı seviyeyi ve durumu etkilemez', () => {
-    expect(village({ investments: [investment(10000, 1)] }).buildings.investment).toEqual({
-      type: 'investment',
-      level: 3,
-      condition: 'good',
+  test('yatırım binası tutara değil çeşide bakar', () => {
+    const level = (...items: Investment[]) => village({ investments: items }).buildings.investment.level;
+    expect(level()).toBe(1);
+    expect(level(investment('gold', 1))).toBe(2);
+    expect(level(investment('gold', 900_000), investment('gold', 900_000))).toBe(2);
+    expect(level(investment('gold'), investment('fund'), investment('stock'), investment('other'))).toBe(5);
+  });
+
+  test('kale diğer binaların ortalamasıdır', () => {
+    const buildings = village().buildings;
+    const previousVillage: VillageState = {
+      ...village(),
+      buildings: Object.fromEntries(
+        Object.entries(buildings).map(([type, item]) => [type, { ...item, level: type === 'castle' ? 1 : 3 }])
+      ) as VillageState['buildings'],
+    };
+    expect(village({ previousVillage }).buildings.castle.level).toBe(3);
+  });
+
+  test('kazanılan seviye kayıt silinse de düşmez', () => {
+    const previousVillage = village({ investments: [investment('gold'), investment('fund')] });
+    expect(village({ previousVillage }).buildings.investment.level).toBe(3);
+  });
+});
+
+describe('ejderha', () => {
+  const goals = [goal];
+  const mood = (input: Partial<VillageInput>) => village({ goals, ...input }).dragon;
+
+  test('bütçesiz harcama ejderhayı üzmez', () => {
+    expect(mood({ transactions: [income(5000), expense(4000)] }).mood).toBe('happy');
+    expect(mood({ transactions: [income(5000, '2026-11-01'), expense(4000)] }).mood).toBe('calm');
+  });
+
+  test('sınır aşılınca endişelenir ve kategoriyi söyler', () => {
+    const transactions = [income(5000), expense(1001, '2026-12-05', 'restaurant')];
+    expect(mood({ transactions, budgets: [budget(1000, '2026-12', 'restaurant')] })).toEqual({
+      mood: 'concerned',
+      category: 'restaurant',
     });
+  });
+
+  test('hesaplar eksiye düşünce yorgundur', () => {
+    expect(mood({ transactions: [expense(1)] }).mood).toBe('tired');
+  });
+
+  test('hedefe para ayrılınca heyecanlanır, sonra mutlu kalır', () => {
+    expect(mood({ contributions: [contribution(10, '2026-12-23')] })).toEqual({ mood: 'excited', goalId: 'goal' });
+    expect(mood({ contributions: [contribution(10, '2026-12-20')] }).mood).toBe('happy');
+    expect(mood({ contributions: [contribution(10, '2026-11-20')] }).mood).toBe('calm');
+  });
+
+  test('hedef tamamlanınca bir hafta kutlar', () => {
+    expect(mood({ contributions: [contribution(1000, '2026-12-17')] }).mood).toBe('celebrating');
+    expect(mood({ contributions: [contribution(1000, '2026-12-16')] }).mood).toBe('happy');
+  });
+
+  test('hedeften geri alınan para kutlanmaz', () => {
+    const contributions = [contribution(500, '2026-11-01'), contribution(-100, '2026-12-23')];
+    expect(mood({ contributions }).mood).toBe('calm');
   });
 });

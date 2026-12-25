@@ -1,10 +1,10 @@
-import { Platform, StyleSheet, Text, type TextProps } from 'react-native';
+import { StyleSheet, Text, type TextProps } from 'react-native';
 
-import { Fonts, ThemeColor } from '@/shared/theme/theme';
+import { BodyBoldFont, BodyFont, HeadingFont, type ThemeColor } from '@/shared/theme/theme';
 import { useTheme } from '@/shared/theme/use-theme';
 
 export type ThemedTextProps = TextProps & {
-  type?: 'default' | 'title' | 'small' | 'smallBold' | 'subtitle' | 'link' | 'linkPrimary' | 'code';
+  type?: 'default' | 'hero' | 'title' | 'heading' | 'amount' | 'small' | 'smallBold' | 'label';
   themeColor?: ThemeColor;
 };
 
@@ -15,43 +15,51 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
 }
 
 const styles = StyleSheet.create({
-  small: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: 500,
+  /** Ekranın en büyük yazısı: başlıktaki tutar. */
+  hero: {
+    fontFamily: HeadingFont,
+    fontSize: 38,
+    lineHeight: 48,
+    fontVariant: ['tabular-nums'],
   },
-  smallBold: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: 700,
+  /** Ekran başlığı. */
+  title: {
+    fontFamily: HeadingFont,
+    fontSize: 28,
+    lineHeight: 38,
+  },
+  /** Kart ve bölüm başlığı. */
+  heading: {
+    fontFamily: HeadingFont,
+    fontSize: 20,
+    lineHeight: 28,
+  },
+  /** Öne çıkan tutar. */
+  amount: {
+    fontFamily: HeadingFont,
+    fontSize: 26,
+    lineHeight: 36,
+    fontVariant: ['tabular-nums'],
   },
   default: {
+    fontFamily: BodyFont,
     fontSize: 16,
     lineHeight: 24,
-    fontWeight: 500,
   },
-  title: {
-    fontSize: 48,
-    fontWeight: 600,
-    lineHeight: 52,
-  },
-  subtitle: {
-    fontSize: 32,
-    lineHeight: 44,
-    fontWeight: 600,
-  },
-  link: {
-    lineHeight: 30,
+  small: {
+    fontFamily: BodyFont,
     fontSize: 14,
+    lineHeight: 20,
   },
-  linkPrimary: {
-    lineHeight: 30,
-    fontSize: 14,
-    color: '#3c87f7',
+  smallBold: {
+    fontFamily: BodyBoldFont,
+    fontSize: 15,
+    lineHeight: 21,
   },
-  code: {
-    fontFamily: Fonts.mono,
-    fontWeight: Platform.select({ android: 700 }) ?? 500,
+  /** Köydeki isim levhası ve sekme adı. */
+  label: {
+    fontFamily: BodyBoldFont,
     fontSize: 12,
+    lineHeight: 16,
   },
 });

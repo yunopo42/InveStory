@@ -1,0 +1,76 @@
+import { accountBalances, moneySummary, SPENDING_BUILDINGS } from '@/engine';
+import {
+  mockAccounts,
+  mockBudgets,
+  mockContributions,
+  mockGoals,
+  mockInvestments,
+  mockTransactions,
+  mockTransfers,
+} from '@/shared/mock';
+import { buildingInfo } from '@/shared/finance/building-info';
+import { formatTl } from '@/shared/format/money';
+import type { BuildingType, DragonMood } from '@/shared/types';
+
+import { buildingStats } from './building-stats';
+import { dragonText } from './dragon-text';
+
+const month = '2026-12';
+const records = {
+  accounts: mockAccounts,
+  transactions: mockTransactions,
+  transfers: mockTransfers,
+  budgets: mockBudgets,
+  investments: mockInvestments,
+  goals: mockGoals,
+  contributions: mockContributions,
+};
+const input = {
+  records,
+  balances: accountBalances(records),
+  summary: moneySummary(records, month),
+  month,
+};
+const stats = (type: BuildingType) =>
+  Object.fromEntries(buildingStats(type, input).map(({ label, value }) => [label, value]));
+
+test('kale ay toplamlarını gösterir', () => {
+  expect(stats('castle')).toMatchObject({
+    'Bu ay gelir': formatTl(4500000),
+    'Bu ay gider': formatTl(217775),
+  });
+});
+
+test('banka kartındaki toplam hesapların toplamıdır', () => {
+  const total = input.balances.reduce((sum, { balanceKurus }) => sum + balanceKurus, 0);
+
+  expect(stats('bank').Toplam).toBe(formatTl(total));
+});
+
+test('mağara yatırılan para ile girilen değeri ayrı gösterir', () => {
+  expect(stats('investment')).toEqual({
+    'Yatırılan para': formatTl(1700000),
+    'Girdiğin bugünkü değer': formatTl(1822500),
+    'Satılmamış kâr / zarar': formatTl(122500),
+  });
+});
+
+test('harcama binası kendi kategorisini gösterir', () => {
+  expect(stats('market')).toMatchObject({ 'Bu ay market': formatTl(84550), Bütçe: formatTl(600000) });
+});
+
+test('her binanın kartında sayı ve ad vardır', () => {
+  for (const type of Object.keys(buildingInfo) as BuildingType[]) {
+    expect(buildingStats(type, input).length).toBeGreaterThan(0);
+  }
+  expect(SPENDING_BUILDINGS).toHaveLength(6);
+});
+
+test('ejderha hiçbir ruh hâlinde kullanıcıyı suçlamaz', () => {
+  const moods: DragonMood[] = ['happy', 'calm', 'excited', 'concerned', 'tired', 'celebrating'];
+  for (const mood of moods) {
+    const text = dragonText({ mood, goalId: 'goal-1', category: 'market' }, mockGoals);
+    expect(text.length).toBeGreaterThan(10);
+    expect(text).not.toMatch(/hata|yanlış|kötü|başarısız|israf|fazla harca/i);
+  }
+});

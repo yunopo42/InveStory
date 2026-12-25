@@ -1,28 +1,26 @@
-import type { BuildingLevel, Kurus } from '@/shared/types';
+/** Harcama bütçenin bu yüzdesine gelince bina "sınıra yakın" görünür. */
+export const NEAR_LIMIT_PERCENT = 80;
 
-/** Harcama binalarında başlanan her 1.000 TL bir kattır. */
-export const KURUS_PER_FLOOR: Kurus = 100_000;
+/** Harcama binası bütçe konunca 2 olur, bütçe içinde kapanan ay sayısı buna ulaşınca 3, 4 ve 5. */
+export const GOOD_MONTHS_FOR_LEVELS = [1, 3, 6] as const;
 
-export const MAX_LEVEL = 5;
+/** Çiftlik (gelir kaydı olan ay) ve hazine (artıda kapanan ay) için 2, 3, 4 ve 5. seviyeler. */
+export const HABIT_MONTHS_FOR_LEVELS = [1, 3, 6, 12] as const;
 
-/** Net birikimin hedeflere oranı en az bu yüzde olunca banka o seviyeye çıkar. */
-export const BANK_LEVEL_PERCENTS: readonly { level: BuildingLevel; percent: number }[] = [
-  { level: 5, percent: 100 },
-  { level: 4, percent: 75 },
-  { level: 3, percent: 50 },
-  { level: 2, percent: 25 },
-];
+/** Banka: hesaplardaki para kaç aylık gideri karşılıyor. 3-6 ay, acil durum fonu için yaygın ölçüdür. */
+export const CUSHION_MONTHS_FOR_LEVELS = [0.5, 1, 3, 6] as const;
 
-/**
- * Yatırılan toplam para en az bu tutar olunca yatırım binası o seviyeye çıkar.
- * Geçici değerler: Rana ve Sena birlikte kesinleştirecek.
- */
-export const INVESTMENT_LEVEL_MINIMUMS: readonly { level: BuildingLevel; minKurus: Kurus }[] = [
-  { level: 5, minKurus: 5_000_000 },
-  { level: 4, minKurus: 2_500_000 },
-  { level: 3, minKurus: 1_000_000 },
-  { level: 2, minKurus: 1 },
-];
+/** Yatırım: kaç farklı varlık türü var. Tutara bakmaz, daha çok yatırmaya özendirmez. */
+export const INVESTMENT_KINDS_FOR_LEVELS = [1, 2, 3, 4] as const;
 
-/** Ay, Türkiye saatine göre değişir (UTC+3, yaz saati yok). */
+/** Aylık gider ortalaması en fazla bu kadar tamamlanmış aya bakar. */
+export const AVERAGE_EXPENSE_MONTHS = 3;
+
+/** Hedef tamamlanınca ejderha bu kadar gün kutlar. */
+export const CELEBRATION_DAYS = 7;
+
+/** Hedefe para ayrılınca ejderha bu kadar gün heyecanlı kalır. */
+export const EXCITEMENT_DAYS = 3;
+
+/** Ay ve gün, Türkiye saatine göre değişir (UTC+3, yaz saati yok). */
 export const TURKEY_UTC_OFFSET_MS = 3 * 60 * 60 * 1000;

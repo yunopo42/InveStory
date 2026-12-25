@@ -1,17 +1,14 @@
 import type {
   Budget,
-  BuildingLevel,
-  BuildingState,
+  BudgetStatus,
   Kurus,
   MonthString,
   Transaction,
   TransactionCategory,
 } from '@/shared/types';
 
-import { KURUS_PER_FLOOR, MAX_LEVEL } from './constants';
+import { NEAR_LIMIT_PERCENT } from './constants';
 import { isInMonth } from './month';
-
-export type SpendingBuildingType = Exclude<TransactionCategory, 'other'>;
 
 export interface SpendingSummary {
   spentKurus: Kurus;
@@ -21,12 +18,14 @@ export interface SpendingSummary {
   savedKurus: Kurus;
   /** Bütçeyi aşan tutar. Bütçe yoksa ya da aşılmadıysa 0. */
   overBudgetKurus: Kurus;
-  /** Çizilen en fazla kattan sonrası, "+2 kat" etiketi için. */
-  extraFloors: number;
+  status: BudgetStatus;
 }
 
-function floorsFor(spent: Kurus): number {
-  return Math.max(1, Math.ceil(spent / KURUS_PER_FLOOR));
+function statusFor(spent: Kurus, limit: Kurus | null): BudgetStatus {
+  if (limit === null) return 'no-budget';
+  if (spent > limit) return 'over-limit';
+  // Bölme yerine çarpma: sıfıra bölme ve yuvarlama hatası olmaz.
+  return spent > 0 && spent * 100 >= limit * NEAR_LIMIT_PERCENT ? 'near-limit' : 'on-track';
 }
 
 /** Bir kategorinin verilen aydaki harcaması ve bütçe durumu. */
@@ -51,21 +50,21 @@ export function spendingSummary(
     budgetKurus,
     savedKurus: Math.max(0, remaining),
     overBudgetKurus: Math.max(0, -remaining),
-    extraFloors: Math.max(0, floorsFor(spentKurus) - MAX_LEVEL),
+    status: statusFor(spentKurus, budgetKurus),
   };
 }
 
-/** Yalnızca verilen aya bakar, bu yüzden her ay 1. kattan başlar. */
-export function spendingBuilding(
-  type: SpendingBuildingType,
+/** Kategorinin bütçe konmuş ve bütçe içinde bitmiş ay sayısı. İçinde bulunulan ay sayılmaz. */
+export function goodMonths(
+  category: TransactionCategory,
   transactions: readonly Transaction[],
   budgets: readonly Budget[],
   month: MonthString
-): BuildingState {
-  const { spentKurus, overBudgetKurus } = spendingSummary(type, transactions, budgets, month);
-  return {
-    type,
-    level: Math.min(floorsFor(spentKurus), MAX_LEVEL) as BuildingLevel,
-    condition: overBudgetKurus > 0 ? 'neglected' : 'good',
-  };
+): number {
+  const months = new Set(
+    budgets.filter((item) => item.category === category && item.month < month).map((item) => item.month)
+  );
+  return [...months].filter(
+    (item) => spendingSummary(category, transactions, budgets, item).overBudgetKurus === 0
+  ).length;
 }
