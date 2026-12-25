@@ -15,10 +15,10 @@ export const buildingImages: Record<BuildingType, Record<BuildingLevel, number>>
   },
   investment: {
     1: require('./investment/investment_lv1.png'),
-    2: require('./investment/investment_lv1.png'),
-    3: require('./investment/investment_lv1.png'),
-    4: require('./investment/investment_lv1.png'),
-    5: require('./investment/investment_lv1.png'),
+    2: require('./investment/investment_lv2.png'),
+    3: require('./investment/investment_lv3.png'),
+    4: require('./investment/investment_lv4.png'),
+    5: require('./investment/investment_lv5.png'),
   },
   market: {
     1: require('./market/market_lv1.png'),
