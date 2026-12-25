@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { VillageState } from '@/shared/types';
+import type { Preferences, VillageState } from '@/shared/types';
 
 import type { Repository, Storage } from './types';
 
@@ -15,16 +15,18 @@ async function write(key: string, value: unknown): Promise<void> {
   await AsyncStorage.setItem(KEY_PREFIX + key, JSON.stringify(value));
 }
 
+// Liste tek anahtarda durduğu için yazmalar sıraya girer; yoksa eşzamanlı kayıtlar birbirini ezer.
+let queue: Promise<void> = Promise.resolve();
+function inOrder(task: () => Promise<void>): Promise<void> {
+  const result = queue.then(task);
+  queue = result.catch(() => {});
+  return result;
+}
+
 function createRepository<T extends { id: string }>(key: string): Repository<T> {
   const list = async () => (await read<T[]>(key)) ?? [];
 
-  // Liste tek anahtarda durduğu için yazmalar sıraya girer; yoksa eşzamanlı kayıtlar birbirini ezer.
-  let queue: Promise<void> = Promise.resolve();
-  const update = (change: (items: T[]) => T[]) => {
-    const result = queue.then(async () => write(key, change(await list())));
-    queue = result.catch(() => {});
-    return result;
-  };
+  const update = (change: (items: T[]) => T[]) => inOrder(async () => write(key, change(await list())));
 
   return {
     list,
@@ -39,12 +41,25 @@ function createRepository<T extends { id: string }>(key: string): Repository<T> 
 }
 
 export const asyncStorage: Storage = {
+  accounts: createRepository('accounts'),
   transactions: createRepository('transactions'),
+  transfers: createRepository('transfers'),
   budgets: createRepository('budgets'),
   investments: createRepository('investments'),
   goals: createRepository('goals'),
+  contributions: createRepository('contributions'),
   village: {
     get: () => read<VillageState>('village'),
     set: (state) => write('village', state),
   },
+  preferences: {
+    get: () => read<Preferences>('preferences'),
+    set: (preferences) => write('preferences', preferences),
+  },
+  replaceAll: (snapshot) =>
+    inOrder(() =>
+      AsyncStorage.multiSet(
+        Object.entries(snapshot).map(([key, value]) => [KEY_PREFIX + key, JSON.stringify(value)])
+      )
+    ),
 };

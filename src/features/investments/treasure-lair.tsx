@@ -7,8 +7,8 @@ import { ThemedText } from '@/shared/ui/themed-text';
 
 import { caveWallImage, dragonImages, pileImages } from './images';
 import { kindLabels } from './kind-info';
-import { formatTl } from './money';
-import { dragonLevel, treasurePiles, type Pile, type PileSize } from './treasure';
+import { formatTl } from '@/shared/format/money';
+import { treasurePiles, type Pile, type PileSize } from './treasure';
 
 /** Ejderha ve yığın çizimlerinin en/boy oranları, README'de anlatılır. */
 const DRAGON_RATIO = 240 / 200;
@@ -21,10 +21,15 @@ const DRAGON_AREA_HEIGHT = 200;
 /** Ejderhanın ayakları duvarın önüne, zeminin üstüne basar. */
 const WALL_HEIGHT = 178;
 
+interface TreasureLairProps {
+  investments: readonly Investment[];
+  /** Köydeki yatırım binasının seviyesi; ejderha onunla birlikte büyür. */
+  level: BuildingLevel;
+}
+
 /** Yatırımların hazine olarak görünüşü. Yatırım yoksa in boştur ve ejderha uyur. */
-export function TreasureLair({ investments }: { investments: readonly Investment[] }) {
+export function TreasureLair({ investments, level }: TreasureLairProps) {
   const piles = treasurePiles(investments);
-  const level = dragonLevel(investments);
   const dragonHeight = DRAGON_HEIGHTS[level];
 
   // Aynı bilgiyi yazılar verdiği için çizimler ekran okuyucuya kapalı.

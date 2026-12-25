@@ -1,13 +1,12 @@
-import { Pressable, StyleSheet, View } from 'react-native';
-
-import { Spacing } from '@/shared/theme/theme';
+import { pilePictures } from '@/assets/images/places/manifest';
+import { formatDate } from '@/shared/format/date';
+import { formatTl } from '@/shared/format/money';
 import type { Investment } from '@/shared/types';
+import { Card } from '@/shared/ui/card';
+import { ListRow } from '@/shared/ui/list-row';
 import { ThemedText } from '@/shared/ui/themed-text';
-import { ThemedView } from '@/shared/ui/themed-view';
 
-import { formatDate } from './date';
 import { kindLabels } from './kind-info';
-import { formatTl } from './money';
 import { newestFirst } from './treasure';
 
 interface InvestmentListProps {
@@ -17,54 +16,28 @@ interface InvestmentListProps {
 
 export function InvestmentList({ investments, onSelect }: InvestmentListProps) {
   return (
-    <View style={styles.list}>
+    <Card>
+      <ThemedText type="heading">Yatırımların</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         Düzenlemek ya da silmek için bir yatırıma dokun.
       </ThemedText>
       {newestFirst(investments).map((investment) => (
-        <Pressable
+        <ListRow
           key={investment.id}
-          accessibilityRole="button"
+          title={investment.name}
+          detail={`${kindLabels[investment.kind]} · ${formatDate(investment.purchasedAt)}`}
+          picture={pilePictures[investment.kind]}
           onPress={() => onSelect(investment)}
-          style={({ pressed }) => pressed && styles.pressed}>
-          <ThemedView type="backgroundElement" style={styles.row}>
-            <View style={styles.name}>
-              <ThemedText type="smallBold">{investment.name}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {`${kindLabels[investment.kind]} · ${formatDate(investment.purchasedAt)}`}
-              </ThemedText>
-            </View>
-            <View style={styles.amounts}>
+          trailing={
+            <>
               <ThemedText type="smallBold">{formatTl(investment.currentValueKurus)}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
                 {`Ödenen ${formatTl(investment.costKurus)}`}
               </ThemedText>
-            </View>
-          </ThemedView>
-        </Pressable>
+            </>
+          }
+        />
       ))}
-    </View>
+    </Card>
   );
 }
-
-const styles = StyleSheet.create({
-  list: {
-    gap: Spacing.two,
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: Spacing.three,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
-  },
-  name: {
-    flexShrink: 1,
-  },
-  amounts: {
-    alignItems: 'flex-end',
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});

@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { mockTransactions, mockVillage } from '@/shared/mock';
+import { calculateVillage } from '@/engine';
+import { mockTransactions } from '@/shared/mock';
 import { storage } from '@/shared/storage';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -39,7 +40,18 @@ test('işlemi siler', async () => {
 });
 
 test('köyü saklar', async () => {
-  await storage.village.set(mockVillage);
+  const village = calculateVillage({
+    accounts: [],
+    transactions: mockTransactions,
+    transfers: [],
+    budgets: [],
+    investments: [],
+    goals: [],
+    contributions: [],
+    previousVillage: null,
+    now: '2026-12-25T12:00:00.000Z',
+  });
+  await storage.village.set(village);
 
-  expect(await storage.village.get()).toEqual(mockVillage);
+  expect(await storage.village.get()).toEqual(village);
 });

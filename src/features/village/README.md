@@ -2,17 +2,47 @@
 
 Sahibi: Yunus Emre
 
-- `layout.ts`: binaların ve karoların izometrik konumu
-- `village-map.tsx`: verilen `VillageState`'i çizer
-- `building-detail.tsx`, `building-info.ts`: seçilen binanın ayrıntı kartı ve metinleri
-- `load-village.ts`: köyü `storage.village` üzerinden okur, kayıt yoksa `mockVillage` döner
-- `use-village.ts`: sekme her açıldığında köyü yeniden yükler
-- `village-screen.tsx`: Köy sekmesi
+Köy ekranı `useFinance()` içindeki hazır `VillageState`'i çizer, para hesaplamaz.
 
-## Bina görseli ölçüleri
+## Dosyalar
 
-Görselin zemine oturması için her bina dosyası şu ölçülere uymalı:
+- `village-screen.tsx`: Köy sekmesi. Harita, üstteki özet ve seçilen yerin kartı
+- `village-header.tsx`: köyün adı, serbest para ve ejderhanın sözü
+- `tour-card.tsx`, `tour-steps.ts`: ilk açılıştaki tanıtım. Profil ekranı bunu `/?tour=1` ile yeniden başlatır
+- `building-panel.tsx`, `goal-panel.tsx`, `region-panel.tsx`, `place-panel.tsx`: dokunulan yerin kartı
+- `level-hint.ts`: sonraki seviyenin açıklaması. Bina adları `@/shared/finance/building-info` içindedir
+- `building-stats.ts`: karttaki sayılar
+- `dragon-text.ts`: ejderhanın sözleri. Suçlayan ya da korkutan cümle yazılmaz
+- `building-list.tsx`: 3D açılamayınca ya da liste düğmesine basınca görünen köy
 
-- 512x512 piksel, saydam arka planlı PNG
-- Zemin karosu 420 piksel geniş, 210 piksel yüksek bir eşkenar dörtgen
-- Zemin karosunun merkezi soldan 256, üstten 365 pikselde
+## 3D sahne (`world`)
+
+| Dosya | Görevi |
+|---|---|
+| `layout.json` | Arsalar, inşaat alanları, yollar, ırmak ve çevredeki bölgeler. `tools/models` da bunu okur |
+| `village-map.tsx` | Dokunma, sürükleme, yakınlaşma |
+| `camera.ts`, `camera-rig.ts` | Kamera matematiği ve hareketi |
+| `regions.ts`, `cloud-plan.ts`, `cloud-sea.ts` | Çevredeki adalar, bulutların yeri ve dağılması |
+| `surroundings.ts` | Martılar, tekneler, değirmen, baca dumanı, bulut gölgeleri |
+| `places.ts`, `roads.ts` | Nereye dokunulduğu ve köylülerin izlediği yol |
+| `village-world.ts` | Sahnenin kendisi: binalar, seçim çerçevesi, olayların canlandırılması |
+| `villagers.ts`, `dragon-actor.ts`, `effects.ts` | Köylüler, ejderha, altın ve havai fişek |
+| `materials.ts` | Gündüz ve gece renkleri, bayrak renkleri |
+| `read-model.ts`, `models.ts` | `.glb` dosyalarını okuma |
+
+- Zeminde +x sağ öne, +y sağ arkaya gider; three ekseninde karşılığı `(x, yükseklik, -y)`.
+- Sahne React'ten bağımsızdır. Ekran yalnızca `setVillage`, `setGoals`, `select` ve `play` çağırır.
+- Köyde her yapı türünden (gemi, kule, heykel) en fazla iki hedef görünür, önce devam edenler. Hepsi Hedefler sekmesindedir.
+- Kullanıcı cihazda hareketi azaltmışsa köylüler, uçuş ve kamera süzülmesi kapanır.
+- Köy ekranda değilken çizim durur.
+
+## Yeni bölge açmak
+
+Köyün çevresinde beş ada var: Karlı Zirve, Kristal Kayalıklar, Kadim Orman, Fener Adası, Kayıp Tapınak. Hepsi bulutların altında ve kapalıdır; dokunan kullanıcı bunu kartta okur. Bir güncellemeyle açmak için:
+
+1. Bölgenin paradaki karşılığını belirle. Karşılığı olmayan süs yapı eklenmez.
+2. `layout.json` içindeki `regions` listesinde bölgenin `open` değerini `true` yap. Üstündeki bulutlar ve kapalı etiketi kalkar.
+3. Adanın görünüşünü değiştireceksen `tools/models/sky.py` içindeki çizimi güncelle ve `isle_<id>` modelini yeniden üret.
+4. Adaya kurulacak binayı `BuildingType` ve motor kurallarıyla birlikte ekle, arsasını `layout.json` içine yaz.
+
+Yeni bir ada eklemek için `regions` listesine satır ekle, `sky.py` içinde çiz ve modeli `assets/models/manifest.ts` dosyasına yaz. Bulutlar kendiliğinden yerleşir.

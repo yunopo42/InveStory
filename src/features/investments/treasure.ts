@@ -1,5 +1,4 @@
-import { calculateVillage } from '@/engine';
-import type { BuildingLevel, Investment, InvestmentKind, Kurus } from '@/shared/types';
+import type { Investment, InvestmentKind, Kurus } from '@/shared/types';
 
 export type PileSize = 1 | 2 | 3 | 4 | 5;
 
@@ -55,23 +54,6 @@ export function treasureTotals(investments: readonly Investment[]): Totals {
   const costKurus = investments.reduce((sum, item) => sum + item.costKurus, 0);
   const valueKurus = investments.reduce((sum, item) => sum + item.currentValueKurus, 0);
   return { costKurus, valueKurus, profitKurus: valueKurus - costKurus };
-}
-
-/**
- * Ejderha köydeki yatırım binasıyla aynı seviyededir. Eşikler motorda durur, burada tekrarlanmaz;
- * motorda değişince ejderha da uyar. Yatırım binası yalnızca `investments` listesine bakar,
- * diğer alanlar motorun istediği boş değerlerdir.
- */
-export function dragonLevel(investments: readonly Investment[]): BuildingLevel {
-  const village = calculateVillage({
-    transactions: [],
-    budgets: [],
-    goals: [],
-    investments,
-    previousVillage: null,
-    now: '2000-01-01T00:00:00.000Z',
-  });
-  return village.buildings.investment.level;
 }
 
 /** En son alınan en üstte. */

@@ -13,22 +13,22 @@ Yatırımlar bir ejderhanın inindeki hazine olarak görünür.
 |---|---|---|---|---|---|
 | Boy | 1 | 2 | 3 | 4 | 5 |
 
-- Ejderhanın seviyesi köydeki yatırım binasıyla aynıdır. Motor bunu ödenen toplam paraya göre hesaplar, bugünkü değer etkilemez.
-- Yatırım silinince yığın küçülür, ejderhanın seviyesi de düşebilir.
+- Ejderhanın seviyesi köydeki yatırım binasıyla aynıdır. Motor bunu kaç farklı yatırım türü olduğuna göre verir; yatırılan tutar ve bugünkü değer etkilemez.
+- Yatırım silinince yığın küçülür, kazanılan seviye geri düşmez.
 - Yatırım yoksa in boştur ve ejderha uyur.
 
 ## Dosyalar
 
-- `treasure.ts`: yığın boyları, toplamlar ve ejderha seviyesi
-- `money.ts`, `date.ts`: TL ve tarih yazılarını kuruşa ve takvim gününe çevirir
+- `treasure.ts`: yığın boyları ve toplamlar
 - `form-values.ts`: formu denetler
-- `use-investments.ts`: yatırımları `storage.investments` üzerinden okur, kaydeder, siler
+- `kind-info.ts`: türlerin adı
+- `treasure-stage.ts`: adanın üstünde hangi yığının nerede ve ne boyda durduğu
 - `investments-screen.tsx`: Yatırımlar sekmesi
-- `treasure-lair.tsx`, `treasure-summary.tsx`, `investment-list.tsx`, `investment-form.tsx`: ekranın parçaları
+- `treasure-summary.tsx`, `investment-list.tsx`, `investment-form.tsx`: ekranın parçaları
 
 ## Çizimler
 
-`images` klasöründedir. SVG olduğu için her boyda net görünür.
+Ekran, köydekilerle aynı olsun diye 3D modellerin resimlerini kullanır (`@/assets/images/places/manifest`). Rana'nın `images` klasöründeki SVG çizimleri ve onları gösteren `treasure-lair.tsx` şu an kullanılmıyor; Rana karar verene kadar yerinde duruyor. Çizim kuralları:
 
 - Yığınlar 120x100, zemin alttan 5 birim yukarıda. Bütün boylar aynı çizimi kullanır.
 - Ejderha 240x200, zemin alttan 6 birim yukarıda.

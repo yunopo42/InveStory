@@ -1,7 +1,7 @@
 import type { DateString, Investment, InvestmentKind } from '@/shared/types';
 
-import { formatDate, parseDate } from './date';
-import { parseTl, toAmountInput } from './money';
+import { formatDate, readPastDate } from '@/shared/format/date';
+import { readAmount, toAmountInput } from '@/shared/format/money';
 
 /** Formdaki alanlar, kullanıcının yazdığı haliyle. */
 export interface FormValues {
@@ -9,6 +9,8 @@ export interface FormValues {
   kind: InvestmentKind;
   cost: string;
   currentValue: string;
+  /** Boşsa varlık uygulamadan önce alınmıştır, hiçbir hesabı etkilemez. */
+  accountId: string;
   purchasedAt: string;
 }
 
@@ -20,44 +22,50 @@ export type FormResult =
 
 export function initialValues(investment: Investment | null, today: DateString): FormValues {
   if (!investment) {
-    return { name: '', kind: 'gold', cost: '', currentValue: '', purchasedAt: formatDate(today) };
+    return {
+      name: '',
+      kind: 'gold',
+      cost: '',
+      currentValue: '',
+      accountId: '',
+      purchasedAt: formatDate(today),
+    };
   }
   return {
     name: investment.name,
     kind: investment.kind,
     cost: toAmountInput(investment.costKurus),
     currentValue: toAmountInput(investment.currentValueKurus),
+    accountId: investment.accountId ?? '',
     purchasedAt: formatDate(investment.purchasedAt),
   };
 }
 
-const AMOUNT_ERROR = 'Tutarı rakamla yaz, örneğin 1.250,50.';
-
 /** Formu denetler. Hata yoksa kaydedilecek yatırımı döner. */
 export function readForm(values: FormValues, today: DateString): FormResult {
-  const errors: FormErrors = {};
   const name = values.name.trim();
-  const costKurus = parseTl(values.cost);
-  const currentValueKurus = parseTl(values.currentValue);
-  const purchasedAt = parseDate(values.purchasedAt);
+  const cost = readAmount(values.cost);
+  // Değeri sıfıra inmiş yatırım da kaydedilebilir.
+  const currentValue = readAmount(values.currentValue, { allowZero: true });
+  const purchased = readPastDate(values.purchasedAt, today);
 
-  if (name === '') errors.name = 'Yatırımına bir ad ver.';
-  if (costKurus === null) errors.cost = AMOUNT_ERROR;
-  else if (costKurus === 0) errors.cost = 'Ödenen tutar sıfırdan büyük olmalı.';
-  if (currentValueKurus === null) errors.currentValue = AMOUNT_ERROR;
-  if (purchasedAt === null) errors.purchasedAt = 'Tarihi gün.ay.yıl olarak yaz, örneğin 15.06.2026.';
-  else if (purchasedAt > today) errors.purchasedAt = 'Alış tarihi gelecekte olamaz.';
-
-  if (
-    costKurus === null ||
-    currentValueKurus === null ||
-    purchasedAt === null ||
-    Object.keys(errors).length > 0
-  ) {
+  if (name === '' || cost.kurus === null || currentValue.kurus === null || purchased.date === null) {
+    const errors: FormErrors = {};
+    if (name === '') errors.name = 'Yatırımına bir ad ver.';
+    if (cost.error !== undefined) errors.cost = cost.error;
+    if (currentValue.error !== undefined) errors.currentValue = currentValue.error;
+    if (purchased.error !== undefined) errors.purchasedAt = purchased.error;
     return { ok: false, errors };
   }
   return {
     ok: true,
-    investment: { name, kind: values.kind, costKurus, currentValueKurus, purchasedAt },
+    investment: {
+      name,
+      kind: values.kind,
+      costKurus: cost.kurus,
+      currentValueKurus: currentValue.kurus,
+      ...(values.accountId !== '' && { accountId: values.accountId }),
+      purchasedAt: purchased.date,
+    },
   };
 }

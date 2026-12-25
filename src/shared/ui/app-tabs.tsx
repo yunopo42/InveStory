@@ -8,22 +8,28 @@ export default function AppTabs() {
 
   return (
     <NativeTabs
-      backgroundColor={theme.background}
-      indicatorColor={theme.backgroundElement}
+      backgroundColor={theme.backgroundElement}
+      indicatorColor={theme.accentSoft}
+      tintColor={theme.primary}
       labelStyle={{ selected: { color: theme.text } }}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Köy</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="house.fill" md="home" />
+        <NativeTabs.Trigger.Icon sf="house.fill" md="cottage" />
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger name="expenses">
-        <NativeTabs.Trigger.Label>Harcamalar</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="creditcard.fill" md="credit_card" />
+      <NativeTabs.Trigger name="wallet">
+        <NativeTabs.Trigger.Label>Cüzdan</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="creditcard.fill" md="account_balance_wallet" />
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="investments">
         <NativeTabs.Trigger.Label>Yatırımlar</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="chart.line.uptrend.xyaxis" md="trending_up" />
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="goals">
+        <NativeTabs.Trigger.Label>Hedefler</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="flag.fill" md="flag" />
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="profile">

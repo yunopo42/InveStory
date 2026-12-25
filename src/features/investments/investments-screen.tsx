@@ -1,86 +1,80 @@
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BottomTabInset, Spacing } from '@/shared/theme/theme';
+import { useFinance } from '@/shared/finance/finance-provider';
 import type { Investment } from '@/shared/types';
+import { ActionButton } from '@/shared/ui/action-button';
+import { Appear } from '@/shared/ui/appear';
+import { Card } from '@/shared/ui/card';
+import { CountUp } from '@/shared/ui/count-up';
+import { LoadStatus } from '@/shared/ui/load-status';
+import { SceneScreen } from '@/shared/ui/scene-screen';
 import { ThemedText } from '@/shared/ui/themed-text';
-import { ThemedView } from '@/shared/ui/themed-view';
 
-import { ActionButton } from './action-button';
 import { InvestmentForm } from './investment-form';
 import { InvestmentList } from './investment-list';
-import { TreasureLair } from './treasure-lair';
+import { treasureTotals } from './treasure';
+import { treasureStage } from './treasure-stage';
 import { TreasureSummary } from './treasure-summary';
-import { useInvestments } from './use-investments';
 
 export function InvestmentsScreen() {
-  const { investments, failed, save, remove } = useInvestments();
+  const { records, village } = useFinance();
+  /** Hızlı işlem menüsü bu ekranı `?add=1` ile açar. */
+  const { add } = useLocalSearchParams<{ add?: string }>();
   /** Açık form: bir yatırım düzenlenir, `'new'` yeni yatırım ekler. */
   const [editing, setEditing] = useState<Investment | 'new' | null>(null);
 
+  if (!records || !village) return <LoadStatus />;
+
+  const { investments } = records;
+  const open = editing ?? (add ? 'new' : null);
+
+  const close = () => {
+    setEditing(null);
+    if (add) router.setParams({ add: undefined });
+  };
+
+  const { level } = village.buildings.investment;
+
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.container}>
-        <ScrollView contentContainerStyle={styles.content}>
-          <ThemedText type="subtitle">Hazinem</ThemedText>
-          {failed && <ThemedText>Yatırımlar yüklenemedi. Sekmeyi yeniden açmayı dene.</ThemedText>}
-          {investments && (
-            <View style={styles.treasure}>
-              <TreasureLair investments={investments} />
-              {investments.length === 0 ? (
-                <>
-                  <ThemedText style={styles.emptyText}>
-                    İn henüz boş, ejderha uyuyor. İlk yatırımını ekle, hazinen büyümeye başlasın.
-                  </ThemedText>
-                  <ActionButton
-                    label="İlk yatırımını ekle"
-                    primary
-                    onPress={() => setEditing('new')}
-                  />
-                </>
-              ) : (
-                <>
-                  <TreasureSummary investments={investments} />
-                  <ActionButton label="Yatırım ekle" primary onPress={() => setEditing('new')} />
-                  <InvestmentList investments={investments} onSelect={setEditing} />
-                </>
-              )}
-            </View>
-          )}
-        </ScrollView>
-      </SafeAreaView>
-      {editing && (
-        <InvestmentForm
-          investment={editing === 'new' ? null : editing}
-          onSave={save}
-          onRemove={remove}
-          onClose={() => setEditing(null)}
-        />
+    <SceneScreen
+      title="Hazinem"
+      hero={
+        investments.length > 0 && (
+          <CountUp type="hero" themeColor="onSky" kurus={treasureTotals(investments).valueKurus} />
+        )
+      }
+      note={
+        investments.length > 0
+          ? 'Yatırımlarının girdiğin bugünkü değeri.'
+          : 'Hazine henüz boş, ejderha uyuyor.'
+      }
+      stage={treasureStage(investments, level)}>
+      {investments.length === 0 ? (
+        <Appear order={0}>
+          <Card>
+            <ThemedText type="heading">Hazineni kurmaya başla</ThemedText>
+            <ThemedText>
+              Altın, döviz, fon ya da hisse: her tür burada ayrı bir yığın olur. İlkini ekleyince
+              ejderha uyanır.
+            </ThemedText>
+            <ActionButton label="İlk yatırımını ekle" primary onPress={() => setEditing('new')} />
+          </Card>
+        </Appear>
+      ) : (
+        <>
+          <Appear order={0}>
+            <TreasureSummary investments={investments} level={level} />
+          </Appear>
+          <Appear order={1}>
+            <ActionButton label="Yatırım ekle" icon="add" primary onPress={() => setEditing('new')} />
+          </Appear>
+          <Appear order={2}>
+            <InvestmentList investments={investments} onSelect={setEditing} />
+          </Appear>
+        </>
       )}
-    </ThemedView>
+      {open && <InvestmentForm investment={open === 'new' ? null : open} onClose={close} />}
+    </SceneScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  content: {
-    flexGrow: 1,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.three,
-    // Web'de sekme çubuğu içeriğin üstünde durur.
-    paddingTop: Platform.select({ web: Spacing.six + Spacing.three, default: Spacing.three }),
-    paddingBottom: BottomTabInset + Spacing.three,
-  },
-  treasure: {
-    width: '100%',
-    maxWidth: 560,
-    gap: Spacing.three,
-  },
-  emptyText: {
-    textAlign: 'center',
-  },
-});

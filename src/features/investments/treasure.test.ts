@@ -1,8 +1,7 @@
-import { calculateVillage } from '@/engine';
 import { mockInvestments } from '@/shared/mock';
 import type { Investment } from '@/shared/types';
 
-import { dragonLevel, newestFirst, pileSize, treasurePiles, treasureTotals } from './treasure';
+import { newestFirst, pileSize, treasurePiles, treasureTotals } from './treasure';
 
 const gold: Investment = {
   id: 'gold-1',
@@ -28,9 +27,8 @@ test.each([
   expect(pileSize(valueKurus)).toBe(size);
 });
 
-test('yatırım yoksa in boştur ve ejderha 1. seviyededir', () => {
+test('yatırım yoksa in boştur', () => {
   expect(treasurePiles([])).toEqual([]);
-  expect(dragonLevel([])).toBe(1);
 });
 
 test('aynı türdeki yatırımlar tek yığında toplanır', () => {
@@ -46,38 +44,17 @@ test('aynı türdeki yatırımlar tek yığında toplanır', () => {
   ]);
 });
 
-test('değer kaybedince yığın küçülür, ejderha aynı kalır', () => {
+test('değer kaybedince yığın küçülür', () => {
   const fallen = { ...gold, currentValueKurus: 400_000 };
 
   expect(treasurePiles([gold])[0].size).toBe(4);
   expect(treasurePiles([fallen])[0].size).toBe(2);
-  expect(dragonLevel([fallen])).toBe(dragonLevel([gold]));
 });
 
 test('değeri sıfıra inen yatırımın yığını en küçük boyda kalır', () => {
   expect(treasurePiles([{ ...gold, currentValueKurus: 0 }])).toEqual([
     { kind: 'gold', size: 1, valueKurus: 0 },
   ]);
-});
-
-test('yatırım silinince yığın küçülür ve ejderhanın seviyesi düşebilir', () => {
-  const small = { ...gold, id: 'small', costKurus: 100_000, currentValueKurus: 100_000 };
-
-  expect(treasurePiles([gold, small])[0].size).toBeGreaterThan(treasurePiles([small])[0].size);
-  expect(dragonLevel([gold, small])).toBeGreaterThan(dragonLevel([small]));
-});
-
-test('ejderha köydeki yatırım binasıyla aynı seviyededir', () => {
-  const village = calculateVillage({
-    transactions: [],
-    budgets: [],
-    goals: [],
-    investments: mockInvestments,
-    previousVillage: null,
-    now: '2026-12-15T09:00:00.000Z',
-  });
-
-  expect(dragonLevel(mockInvestments)).toBe(village.buildings.investment.level);
 });
 
 test('toplamları ve zararı hesaplar', () => {

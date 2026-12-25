@@ -9,6 +9,7 @@ const valid: FormValues = {
   kind: 'gold',
   cost: '12.000',
   currentValue: '13.500,50',
+  accountId: '',
   purchasedAt: '15.06.2026',
 };
 
@@ -63,6 +64,7 @@ test('kayıtlı yatırım forma açılıp değiştirilmeden kaydedilince aynı k
     kind: 'currency',
     costKurus: 84_505,
     currentValueKurus: 90_000,
+    accountId: 'acc-bank',
     purchasedAt: '2026-09-01',
   };
   const { id, ...rest } = investment;
