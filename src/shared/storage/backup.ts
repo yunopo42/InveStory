@@ -1,6 +1,11 @@
-import { accountKindLabels, categoryLabels, incomeSourceLabels } from '@/shared/finance/categories';
+import {
+  accountKindLabels,
+  categoryLabels,
+  currencyLabels,
+  incomeSourceLabels,
+} from '@/shared/finance/categories';
 import { buildingInfo, structureNames } from '@/shared/finance/building-info';
-import { parseDate, formatDate } from '@/shared/format/date';
+import { isDateString } from '@/shared/format/date';
 import type {
   Account,
   Budget,
@@ -57,7 +62,7 @@ const text: Check = (value) => typeof value === 'string' && value !== '' && valu
 const amount: Check = (value) => Number.isSafeInteger(value);
 const positive: Check = (value) => Number.isSafeInteger(value) && (value as number) > 0;
 const notNegative: Check = (value) => Number.isSafeInteger(value) && (value as number) >= 0;
-const day: Check = (value) => typeof value === 'string' && parseDate(formatDate(value)) === value;
+const day: Check = isDateString;
 const month: Check = (value) => typeof value === 'string' && day(`${value}-01`);
 const oneOf =
   (options: object): Check =>
@@ -113,6 +118,9 @@ const investment: Shape<Investment> = {
   kind: oneOf(investmentKinds),
   costKurus: notNegative,
   currentValueKurus: notNegative,
+  currency: optional(oneOf(currencyLabels)),
+  currencyAmountCents: optional(positive),
+  goldCentigrams: optional(positive),
   accountId: optional(text),
   purchasedAt: day,
 };

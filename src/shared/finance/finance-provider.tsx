@@ -16,12 +16,15 @@ import type {
   Contribution,
   DateString,
   Investment,
+  MarketPrices,
   MonthString,
   Transaction,
   Transfer,
   VillageState,
 } from '@/shared/types';
 
+import { withMarketPrices } from './market-value';
+import { useMarketPrices } from './use-market-prices';
 import { emitVillageEvent } from './village-events';
 
 export type FinanceRecords = Omit<Snapshot, 'village'>;
@@ -33,8 +36,10 @@ export interface Finance {
   /** Bugünün tarihi ve ayı, Türkiye saatine göre. */
   today: DateString;
   month: MonthString;
-  /** Kayıtlar okunana kadar `null`. */
+  /** Kayıtlar okunana kadar `null`. Döviz ve gram altının değeri son fiyatla hesaplanmıştır. */
   records: FinanceRecords | null;
+  /** Son alınan döviz kurları ve altın fiyatı. İnternet yoksa eski olabilir, zamanı içindedir. */
+  prices: MarketPrices;
   balances: AccountBalance[];
   summary: MoneySummary | null;
   village: VillageState | null;
@@ -55,6 +60,8 @@ const LISTS: readonly ListName[] = [
   'goals',
   'contributions',
 ];
+
+const NO_PRICES: MarketPrices = { rates: {}, gold: null };
 
 const FinanceContext = createContext<Finance | null>(null);
 
@@ -102,7 +109,9 @@ function announce(list: ListName, item: RecordOf<ListName>, before: FinanceRecor
 /** Bütün ekranların para verisi. Kayıt değişince özetler ve köy yeniden hesaplanır. */
 export function FinanceProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState(() => new Date().toISOString());
-  const [records, setRecords] = useState<FinanceRecords | null>(null);
+  /** Depodaki kayıtlar, olduğu gibi. */
+  const [saved, setSaved] = useState<FinanceRecords | null>(null);
+  const prices = useMarketPrices();
   /** Depodan okunan köy. Yalnızca kazanılmış seviyeler için gerekir. */
   const [savedVillage, setSavedVillage] = useState<VillageState | null>(null);
   const [failed, setFailed] = useState(false);
@@ -112,7 +121,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       const [nextRecords, nextVillage] = await Promise.all([readRecords(), storage.village.get()]);
       setNow(new Date().toISOString());
       setSavedVillage(nextVillage);
-      setRecords(nextRecords);
+      setSaved(nextRecords);
       setFailed(false);
     } catch {
       setFailed(true);
@@ -131,6 +140,12 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
   const today = dayOf(now);
   const month = today.slice(0, 7);
+
+  // Köy, özetler ve ekranlar aynı değeri görsün diye fiyatlar yalnızca burada uygulanır.
+  const records = useMemo(
+    () => saved && prices && { ...saved, investments: withMarketPrices(saved.investments, prices) },
+    [saved, prices]
+  );
 
   const village = useMemo(
     () => records && calculateVillage({ ...records, previousVillage: savedVillage, now }),
@@ -172,6 +187,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       today,
       month,
       records: records && { ...records, accounts: withDefaultAccount(records.accounts) },
+      prices: prices ?? NO_PRICES,
       balances: records ? accountBalances(records) : [],
       summary: records && moneySummary(records, month),
       village,
@@ -181,7 +197,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       remove,
       replaceAll,
     }),
-    [today, month, records, village, failed, reload, save, remove, replaceAll]
+    [today, month, records, prices, village, failed, reload, save, remove, replaceAll]
   );
 
   return <FinanceContext value={value}>{children}</FinanceContext>;

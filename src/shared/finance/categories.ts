@@ -1,4 +1,4 @@
-import type { AccountKind, IncomeSource, TransactionCategory } from '@/shared/types';
+import type { AccountKind, CurrencyCode, IncomeSource, TransactionCategory } from '@/shared/types';
 
 /** Ekranda görünen adlar. Anahtar sırası, seçim listelerindeki sıradır. */
 export const categoryLabels: Record<TransactionCategory, string> = {
@@ -28,6 +28,13 @@ export const accountKindLabels: Record<AccountKind, string> = {
   investment: 'Yatırım hesabı',
 };
 
+export const currencyLabels: Record<CurrencyCode, string> = {
+  USD: 'Dolar',
+  EUR: 'Euro',
+  GBP: 'Sterlin',
+};
+
 export const categories = Object.keys(categoryLabels) as TransactionCategory[];
 export const incomeSources = Object.keys(incomeSourceLabels) as IncomeSource[];
 export const accountKinds = Object.keys(accountKindLabels) as AccountKind[];
+export const currencies = Object.keys(currencyLabels) as CurrencyCode[];
