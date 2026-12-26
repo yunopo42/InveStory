@@ -40,6 +40,8 @@ Köy ekranı `useFinance()` içindeki hazır `VillageState`'i çizer, para hesap
 
 ## Yeni bölge açmak
 
+Hangi adanın neye ayrılacağı `docs/GAME_DESIGN.md` içinde önerilmiştir.
+
 Köyün çevresinde beş ada var: Karlı Zirve, Kristal Kayalıklar, Kadim Orman, Fener Adası, Kayıp Tapınak. Hepsi bulutların altında ve kapalıdır; dokunan kullanıcı bunu kartta okur. Bir güncellemeyle açmak için:
 
 1. Bölgenin paradaki karşılığını belirle. Karşılığı olmayan süs yapı eklenmez.

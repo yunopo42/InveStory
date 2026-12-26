@@ -42,8 +42,35 @@ Her adım çalışan bir uygulama bırakır. İşaretli maddeler kodda vardır v
 - [x] Bulutlu harita ve ileride açılacak beş ada
 - [x] Köy canlılığı: martılar, tekneler, değirmen, baca dumanı, bulut gölgeleri
 - [x] Seçilebilen beş hareketli karakter
-- [ ] İlk adanın paradaki karşılığı ve açılması
 - [ ] Bina ve ejderha kostümleri
+
+## Sıradaki büyük adım: adalar, karakter ve kolay kayıt
+
+Tasarımı ve gerekçeleri [oyun tasarımı](GAME_DESIGN.md) belgesindedir. Adımlar bu sırayla yapılır, her biri ayrı bir PR'dır ve tek başına çalışan bir uygulama bırakır. Sahipler öneridir.
+
+| Adım | Sahibi | Önce bitmesi gereken |
+|---|---|---|
+| 1. Karakter | Yunus Emre, çizimler Rana | Yok |
+| 2. Cümleyle kayıt | Ortak | Yok |
+| 3. Ejderha Adası ve ada geçişi | Yunus Emre | Yok |
+| 4. Yeni kategoriler ve Araba Adası | Sena, binalar Yunus Emre | 3 |
+| 5. Giriş ve veritabanı | Henüz kimse almadı | Yok |
+| 6. Posta Kulesi ve fiş | Ortak | 4, 5 |
+| 7. Ekstre | Sena, ekranı ortak | 6 |
+| 8. Mail | Ortak | 7 |
+| 9. Aile Adası | Ekip | 4 ve içeriğinin kararı |
+
+- [ ] **1. Karakter.** Beş karakterden seçim; Ev'de yaşar, gider girilince o binaya uğrar.
+- [ ] **2. Cümleyle kayıt.** "Dün markette 250 lira" yazınca ya da klavyenin mikrofonuyla söyleyince gider formu dolar. Yapay zekâ ve internet gerekmez.
+- [ ] **3. Ejderha Adası ve ada geçişi.** Banka, Mağara ve Hazine Karlı Zirve'ye taşınır. Ada şeridi ve hızlı kaydırma eklenir.
+- [ ] **4. Yeni kategoriler ve Araba Adası.** Ana Köy'e sağlık ve giyim, Fener Adası'na dört araba gideri. Kasko gibi büyük ödemeler için "yaklaşan ödeme".
+- [ ] **5. Giriş ve veritabanı.** Aşama 6'daki Supabase işi. Yapay zekâ anahtarı yalnızca sunucuda durabildiği için sonraki adımlar buna bağlıdır.
+- [ ] **6. Posta Kulesi ve fiş.** Onay bekleyen taslaklar, fiş fotoğrafından gider.
+- [ ] **7. Ekstre.** Dosyadan okuma, kayıtlarla karşılaştırma, eksikleri taslak yapma. Kredi kartı hesabı, taksit ve iade kuralları.
+- [ ] **8. Mail.** Banka ve alışveriş maillerinin kişisel adrese yönlendirilmesi.
+- [ ] **9. Aile Adası.**
+
+Ekip dışından birinin verisi alınmadan önce KVKK için uzman görüşü alınır.
 
 ## Aşama 4: Oyunlaştırma
 
@@ -70,4 +97,4 @@ Her adım çalışan bir uygulama bırakır. İşaretli maddeler kodda vardır v
 ## Bilerek ertelenenler
 
 - **Canlı piyasa fiyatı.** Döviz günlük kurla (Frankfurter), gram altın saatte bir alınan fiyatla (Truncgil Finans) hesaplanır; ikisi de anlık değildir. Çeyrek ve bilezik gibi altınlar, hisse, fon ve kripto için güvenilir ve lisanslı bir kaynak seçilene kadar değerleri kullanıcı girer, ekran bunun elle girildiğini yazar.
-- **Yapay zekâ asistanı.** Para tarafı oturmadan başlanmaz.
+- **Yapay zekâ asistanı.** Para tarafı oturmadan sohbet eden ya da öneri veren bir asistana başlanmaz. Fiş ve ekstre okuma bundan ayrıdır: yapay zekâ yalnızca yazıyı kayda çevirir.
