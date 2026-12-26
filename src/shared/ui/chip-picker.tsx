@@ -17,6 +17,7 @@ interface ChipPickerProps<T extends string> {
   selected: T;
   onSelect: (value: T) => void;
   error?: string;
+  warning?: string;
   hint?: string;
 }
 
@@ -27,12 +28,13 @@ export function ChipPicker<T extends string>({
   selected,
   onSelect,
   error,
+  warning,
   hint,
 }: ChipPickerProps<T>) {
   const theme = useTheme();
 
   return (
-    <Field label={label} error={error} hint={hint}>
+    <Field label={label} error={error} warning={warning} hint={hint}>
       <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.options}>
         {options.map((option) => {
           const checked = option.value === selected;

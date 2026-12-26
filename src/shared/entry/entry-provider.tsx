@@ -1,4 +1,4 @@
-import { usePathname, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import {
   createContext,
   useContext,
@@ -10,7 +10,6 @@ import {
   type SetStateAction,
 } from 'react';
 
-import { VillageAvatar } from '@/shared/avatar/village-avatar';
 import { useFinance } from '@/shared/finance/finance-provider';
 import type { Transaction, TransactionCategory, Transfer } from '@/shared/types';
 
@@ -21,6 +20,8 @@ import { TransferForm } from './transfer-form';
 
 export type Entry =
   | { kind: 'income' | 'expense'; transaction?: Transaction; category?: TransactionCategory }
+  /** Cümleyle anlatılan gelir ya da gider. */
+  | { kind: 'sentence' }
   | { kind: 'transfer'; transfer?: Transfer }
   | { kind: 'saving'; goalId?: string }
   | { kind: 'investment' };
@@ -33,7 +34,6 @@ const HideContext = createContext<Dispatch<SetStateAction<boolean>> | null>(null
 /** İşlem formlarını her ekranın üstünde açar ve hızlı işlem düğmesini gösterir. */
 export function EntryProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const pathname = usePathname();
   const { records } = useFinance();
   const [entry, setEntry] = useState<Entry | null>(null);
   const [actionsHidden, setActionsHidden] = useState(false);
@@ -59,8 +59,6 @@ export function EntryProvider({ children }: { children: ReactNode }) {
       {records && !actionsHidden && (
         <QuickActions onSelect={open} hasGoal={hasGoal} canTransfer={canTransfer} />
       )}
-      {/* Diğer ekranlarda düğme `SceneScreen` içindedir. */}
-      {records && !actionsHidden && pathname === '/' && <VillageAvatar />}
       {(entry?.kind === 'income' || entry?.kind === 'expense') && (
         <TransactionForm
           type={entry.kind}
@@ -69,6 +67,7 @@ export function EntryProvider({ children }: { children: ReactNode }) {
           onClose={close}
         />
       )}
+      {entry?.kind === 'sentence' && <TransactionForm type="expense" bySentence onClose={close} />}
       {entry?.kind === 'transfer' && <TransferForm transfer={entry.transfer} onClose={close} />}
       {entry?.kind === 'saving' && (
         <ContributionForm goals={goals} goalId={entry.goalId} onClose={close} />

@@ -3,7 +3,7 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { goalPictures, pilePictures, type Picture } from '@/assets/images/places/manifest';
+import { dragonPictures, goalPictures, pilePictures, type Picture } from '@/assets/images/places/manifest';
 import { useFinance } from '@/shared/finance/finance-provider';
 import { buildingPicture } from '@/shared/finance/pictures';
 import { BottomTabInset, EdgeColor, Radius, Spacing } from '@/shared/theme/theme';
@@ -30,6 +30,12 @@ export function QuickActions({ onSelect, hasGoal, canTransfer }: QuickActionsPro
   const bottom = BottomTabInset + insets.bottom + Spacing.three;
 
   const actions: { kind: Entry['kind']; picture: Picture; label: string; detail?: string }[] = [
+    {
+      kind: 'sentence',
+      picture: dragonPictures.awake,
+      label: 'Ejderhaya anlat',
+      detail: 'Dün markette 250 lira harcadım',
+    },
     { kind: 'expense', picture: buildingPicture('market', village), label: 'Gider ekle' },
     { kind: 'income', picture: buildingPicture('farm', village), label: 'Gelir ekle' },
     {
