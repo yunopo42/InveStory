@@ -18,17 +18,19 @@ from curves import K, at, lump, spline, surface
 from dragon import blob
 from kit import mat, mesh
 
-SKIN, SKIN_LIGHT, SKIN_DARK = '#4FA03A', '#86C455', '#2C7434'
-SPOT = '#2E7A33'
-BELLY, BELLY_LINE = '#F6DFA2', '#C49A55'
+SKIN, SKIN_LIGHT, SKIN_DARK = '#7C4A8E', '#B083B4', '#4C2A5E'
+SPOT = '#55306C'
+BELLY, BELLY_LINE = '#EEC4BE', '#A8747E'
 GOLD, GOLD_DARK = '#F7AE2C', '#C9761B'
 HORN, HORN_RING, HORN_TIP = '#D8BD86', '#94733F', '#F3E3BC'
 CLAW, CLAW_ROOT = '#F3E2BC', '#CDB185'
-MEMBRANE, MEMBRANE_DARK, MEMBRANE_LIGHT = '#F09A34', '#C96F22', '#FBBE5E'
-BONE = '#37822F'
-BLUSH = '#FF8A8A'
+# Zarın rengi: kökü, ortası, ucu. Kulaklar ve kanatlar pembedir, gencin kanadı pembeden turuncuya geçer.
+ROSE = '#B5496B', '#E67E92', '#F2A0A0'
+SUNSET = '#C44A68', '#EC8C58', '#FABC62'
+BONE = '#583370'
+BLUSH = '#F56F93'
 MOUTH, TONGUE = '#7A2028', '#EE7C80'
-INK = '#16301C'
+INK = '#27142F'
 
 # Köydeki model küçük göründüğü için seyrek çizilir.
 _light = False
@@ -65,7 +67,7 @@ def painted(rough=0.45, soft=0.0):
         shade.inputs['Roughness'].default_value = rough
         if soft and not _light:
             shade.inputs['Subsurface Weight'].default_value = soft
-            shade.inputs['Subsurface Radius'].default_value = (0.7, 1.0, 0.3)
+            shade.inputs['Subsurface Radius'].default_value = (0.9, 0.5, 1.0)
             shade.inputs['Subsurface Scale'].default_value = 0.03
         m.node_tree.links.new(tint.outputs['Color'], shade.inputs['Base Color'])
         kit._materials[key] = m
@@ -471,7 +473,7 @@ def ear(s, size, ribs=((60, 60, -46), (64, 6, -36), (34, -40, -14)), root=(76, -
         web(a, b, s, 0.34, 4)
 
 
-def web(a, b, s, scallop, belly, steps=8, thick=2.2):
+def web(a, b, s, scallop, belly, steps=8, thick=2.2, tones=ROSE):
     """İki kemik arasındaki zar; kenarı içe kavislidir."""
     a, b = [Vector(p[:3]) for p in spline(a, steps)], [Vector(p[:3]) for p in spline(b, steps)]
 
@@ -484,7 +486,7 @@ def web(a, b, s, scallop, belly, steps=8, thick=2.2):
         v = max(0.02, v * (1 - scallop * math.sin(math.pi * u) ** 0.8))
         p = along(a, v).lerp(along(b, v), u) + normal * belly * math.sin(math.pi * u) * math.sin(math.pi * min(1, v * 0.85))
         return at(s * p.x, p.y, p.z)
-    dark, tone, light = rgb(MEMBRANE_DARK), rgb(MEMBRANE), rgb(MEMBRANE_LIGHT)
+    dark, tone, light = (rgb(c) for c in tones)
 
     def tint(u, v):
         middle = np.sin(math.pi * u)
@@ -499,7 +501,7 @@ def web(a, b, s, scallop, belly, steps=8, thick=2.2):
 YOUNG_WING = {
     'root': (26, -14, 208), 'elbow': (96, -54, 240), 'wrist': (132, -54, 334), 'flank': (40, -34, 166),
     'fingers': (((200, -72, 308), (272, -86, 208)), ((178, -76, 274), (206, -88, 170)), ((152, -72, 254), (140, -82, 160))),
-    'thumb': ((128, -44, 348), (118, -34, 374)), 'thick': 1.0,
+    'thumb': ((128, -44, 348), (118, -34, 374)), 'thick': 1.0, 'tones': SUNSET,
 }
 
 
@@ -510,7 +512,7 @@ def moved(wing, size, shift):
     def go(p):
         return tuple((Vector(p) - root) * size + root + Vector(shift))
     return {'root': go(wing['root']), 'elbow': go(wing['elbow']), 'wrist': go(wing['wrist']), 'flank': go(wing['flank']),
-            'fingers': tuple(tuple(go(p) for p in line) for line in wing['fingers']), 'thumb': tuple(go(p) for p in wing['thumb']), 'thick': wing['thick'] * size}
+            'fingers': tuple(tuple(go(p) for p in line) for line in wing['fingers']), 'thumb': tuple(go(p) for p in wing['thumb']), 'thick': wing['thick'] * size, 'tones': wing['tones']}
 
 
 def wing(s, w):
@@ -525,9 +527,9 @@ def wing(s, w):
     middle = tuple((a + b) / 2 for a, b in zip(elbow, w['flank']))
     lines.append([wrist, elbow, middle, w['flank']])
     for i, (a, b) in enumerate(zip(lines, lines[1:])):
-        web(a, b, s, (0.2, 0.2, 0.24)[min(i, 2)], 12 * k)
+        web(a, b, s, (0.2, 0.2, 0.24)[min(i, 2)], 12 * k, tones=w['tones'])
     # Kolun içindeki küçük zar
-    web([root, middle, w['flank']], [elbow, elbow, middle], s, 0.1, 2)
+    web([root, middle, w['flank']], [elbow, elbow, middle], s, 0.1, 2, tones=w['tones'])
     skin, deep = rgb(SKIN), rgb(BONE)
     tube(side([(*root, 19 * k), ((root[0] + elbow[0]) / 2, (root[1] + elbow[1]) / 2, (root[2] + elbow[2]) / 2 - 5 * k, 15 * k), (*elbow, 11.5 * k)]), SKIN, 22, 9, None, 0.42, 130)
     tube(side([(*elbow, 12 * k), tuple((a + b) / 2 for a, b in zip(elbow, wrist)) + (10 * k,), (*wrist, 10.5 * k)]), SKIN, 22, 9, None, 0.42, 130)
@@ -638,7 +640,7 @@ BABY_NECK, BABY_HEAD, BABY_TAIL = (0, 6, 178), (0, 22, 262), (0, -60, 44)
 BABY_WING = {
     'root': (24, -14, 148), 'elbow': (74, -40, 152), 'wrist': (104, -40, 198), 'flank': (36, -32, 116),
     'fingers': (((152, -50, 186), (200, -58, 138)), ((134, -52, 160), (156, -58, 112)), ((116, -50, 150), (112, -54, 104))),
-    'thumb': ((102, -34, 206), (97, -28, 222)), 'thick': 0.68,
+    'thumb': ((102, -34, 206), (97, -28, 222)), 'thick': 0.68, 'tones': ROSE,
 }
 
 
@@ -662,7 +664,7 @@ def baby_body():
             parts += [lump(*a, 11.5)]
             claw([(a[0], a[1] + 4, a[2] + 6, 6.6), (a[0] + j * 2, a[1] + 9, a[2] + 13, 4.8), (a[0] + j * 4, a[1] + 13, a[2] + 21, 0.4)])
     plates, relief = belly_of(trunk, [(-6, 26), (20, 42), (60, 51), (100, 48), (140, 37), (175, 32), (200, 30)], 24, 7, 4)
-    pad = rgb('#BFC878')
+    pad = rgb('#C480AC')
 
     def soles(p):
         x, f, z = p.T
@@ -685,7 +687,7 @@ def baby():
 # --- Yumurta ------------------------------------------------------------------------------------
 
 EGG_R, EGG_LOW, EGG_HIGH, EGG_MIDDLE = 142, 158, 212, 158
-SHELL, SHELL_SHADE, SHELL_IN = '#EAD5A4', '#B8935C', '#80643F'
+SHELL, SHELL_SHADE, SHELL_IN = '#E0BCC8', '#A27896', '#735066'
 EGG_SPOTS = [(-52, 92, 30, 40), (44, 86, 30, 40), (-88, 186, 13, 22), (92, 176, 12, 19), (-14, 108, 13, 13), (18, 60, 17, 15), (78, 132, 14, 20), (-104, 118, 10, 14),
              (128, 100, 22, 30), (-150, 90, 26, 34), (170, 150, 24, 30), (-24, 300, 22, 26), (46, 286, 18, 16), (-70, 262, 18, 26), (120, 270, 22, 24), (-140, 270, 22, 26), (8, 340, 9, 9)]
 EGG_NECK, EGG_HEAD = (0, 4, 214), (0, 14, 286)
@@ -710,8 +712,8 @@ EGG_RIM = crack_line(4, 22, 196, 17)
 
 def eggshell(low, high, seed, nu=440, nv=170):
     """`low(u)` ile `high(u)` arasındaki kabuk; u çevredeki yerdir (0 tam önde değil, sağdadır)."""
-    base, shade, spot = rgb(SHELL), rgb(SHELL_SHADE), rgb('#5F9E3E')
-    spot_dark = rgb('#3F7A30')
+    base, shade, spot = rgb(SHELL), rgb(SHELL_SHADE), rgb('#7A4A88')
+    spot_dark = rgb('#5A3468')
 
     def height(u, v):
         return low(u) + (high(u) - low(u)) * v
@@ -742,7 +744,7 @@ def eggshell(low, high, seed, nu=440, nv=170):
     bm.free()
     # İçi koyu, kenarı açık renkli kalınlık
     o.data.materials.append(mat(SHELL_IN, 0.8))
-    o.data.materials.append(mat('#E9D5A9', 0.6))
+    o.data.materials.append(mat('#E6CAD2', 0.6))
     rim = o.modifiers.new('s', 'SOLIDIFY')
     rim.thickness, rim.offset = 8 * K, 0
     rim.material_offset, rim.material_offset_rim = 1, 2
@@ -765,7 +767,7 @@ def cracks(rim, seed, down):
             u, z = u + (0.013 if i % 2 else -0.012) * rnd.uniform(0.6, 1.3), z - down * rnd.uniform(9, 17)
         line = points
         fine = [tuple(p + (q - p) * k / 6 for p, q in zip(a, b)) for a, b in zip(line, line[1:]) for k in range(6)] + [line[-1]]
-        tube(fine, '#6E5636', 8, 1, None, 0.8)
+        tube(fine, '#59405F', 8, 1, None, 0.8)
 
 
 def egg_bottom():
@@ -847,7 +849,7 @@ STRONG_NECK, STRONG_HEAD, STRONG_TAIL = (0, 40, 448), (0, 52, 498), (0, -150, 98
 STRONG_WING = {
     'root': (44, -26, 306), 'elbow': (148, -70, 338), 'wrist': (176, -64, 508), 'flank': (62, -70, 220),
     'fingers': (((290, -92, 486), (392, -120, 366)), ((262, -96, 420), (318, -124, 262)), ((222, -90, 370), (226, -112, 206))),
-    'thumb': ((172, -50, 522), (150, -34, 574)), 'thick': 1.55,
+    'thumb': ((172, -50, 522), (150, -34, 574)), 'thick': 1.55, 'tones': ROSE,
 }
 
 
@@ -961,7 +963,7 @@ def strong_head():
         ear(s, 1.0, ((62, 50, -62), (74, 16, -64), (62, -20, -50), (34, -44, -26)), (42, -20, 4), 20)
         # Işıklı, sivri uçlu kaşlar
         for i, (x, f, z, dx, df, dz, r) in enumerate(((14, 62, 31, 10, -4, 10, 6), (24, 58, 37, 12, -8, 11, 7), (34, 50, 41, 14, -14, 12, 7.4), (44, 38, 43, 16, -20, 14, 7))):
-            light, tone = rgb('#A9D873'), rgb(SKIN)
+            light, tone = rgb('#C29CCB'), rgb(SKIN)
             tube([(s * (x - dx * 0.5), f - df * 0.5, z - dz * 0.55, r * 0.8), (s * x, f, z, r), (s * (x + dx), f + df, z + dz, 0.4)], lambda t: tone + (light - tone) * min(1, t * 1.3 + 0.3), 14, 7, None, 0.42)
         # Fang ve yanak dikenleri
         hit = tree.ray_cast(at(s * 200, 74, -17), Vector((-s, 0, 0)))[0]
