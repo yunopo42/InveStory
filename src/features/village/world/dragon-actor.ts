@@ -15,6 +15,8 @@ const TAKE_OFF_HEIGHT = 0.5;
 const FLIGHT_HEIGHT = 2.4;
 /** Uçuş halkasının köye doğru uzunluğu ve genişliği; kale halkanın içinde kalır. */
 const LOOP = { length: 3.4, width: 2.6 };
+/** Uyanıkken oturduğu yerde bu kadar saniyede bir kanatlarını açıp çırpar. */
+const STRETCH = { every: 5, seconds: 2 };
 
 interface Manner {
   /** Soluk hızı (saniyedeki tur) ve başın eğikliği (artı öne eğer). */
@@ -141,6 +143,11 @@ export class DragonActor {
       flap = Math.sin(this.hop * 15) * 0.4;
       spread = 1;
       if (part >= 1) this.hop = null;
+    } else if (!this.still && !manner.eyesClosed) {
+      const part = (this.time % STRETCH.every) / STRETCH.seconds;
+      const open = part < 1 ? Math.sin(part * Math.PI) : 0;
+      spread = MathUtils.lerp(spread, 1, open);
+      flap += Math.sin(part * Math.PI * 6) * open * 0.4;
     }
 
     const fold = (1 - spread) * 0.85;

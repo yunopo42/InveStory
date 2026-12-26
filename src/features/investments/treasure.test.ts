@@ -1,7 +1,7 @@
 import { mockInvestments } from '@/shared/mock';
 import type { Investment } from '@/shared/types';
 
-import { newestFirst, pileSize, treasurePiles, treasureTotals } from './treasure';
+import { dragonStage, newestFirst, pileSize, treasurePiles, treasureTotals } from './treasure';
 
 const gold: Investment = {
   id: 'gold-1',
@@ -27,8 +27,31 @@ test.each([
   expect(pileSize(valueKurus)).toBe(size);
 });
 
-test('yatırım yoksa in boştur', () => {
+test('yatırım yoksa in boştur ve yumurta kapalıdır', () => {
   expect(treasurePiles([])).toEqual([]);
+  expect(dragonStage([])).toBe('egg');
+});
+
+test.each([
+  [0, 'hatchling'],
+  [999_999, 'hatchling'],
+  [1_000_000, 'baby'],
+  [2_499_999, 'baby'],
+  [2_500_000, 'young'],
+  [4_999_999, 'young'],
+  [5_000_000, 'strong'],
+  [900_000_000, 'strong'],
+])('%i kuruş yatırılınca ejderha %s evresindedir', (costKurus, stage) => {
+  expect(dragonStage([{ ...gold, costKurus }])).toBe(stage);
+});
+
+test('ejderhanın evresini bütün yatırımların toplamı belirler, değer kaybı küçültmez', () => {
+  const list = [
+    { ...gold, costKurus: 1_500_000, currentValueKurus: 100_000 },
+    { ...gold, id: 'fund', kind: 'fund' as const, costKurus: 1_000_000, currentValueKurus: 0 },
+  ];
+
+  expect(dragonStage(list)).toBe('young');
 });
 
 test('aynı türdeki yatırımlar tek yığında toplanır', () => {

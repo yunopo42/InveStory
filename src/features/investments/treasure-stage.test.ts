@@ -1,18 +1,26 @@
-import { apexDragonPictures, dragonPictures } from '@/assets/images/places/manifest';
+import { dragonStages, type DragonStage } from '@/assets/images/dragons/manifest';
 import { mockInvestments } from '@/shared/mock';
-import type { BuildingLevel } from '@/shared/types';
 
 import { treasureStage } from './treasure-stage';
 
-const dragonAt = (level: BuildingLevel, investments = mockInvestments) =>
-  treasureStage(investments, level)[0].picture;
+const dragonAt = (costKurus: number) =>
+  treasureStage([{ ...mockInvestments[0], costKurus }])[0].picture;
 
-test.each<BuildingLevel>([1, 2, 3, 4])('%i. seviyede bildik ejderha görünür', (level) => {
-  expect(dragonAt(level)).toBe(dragonPictures.awake);
-  expect(dragonAt(level, [])).toBe(dragonPictures.asleep);
+test('hazine boşsa yalnızca kapalı yumurta görünür', () => {
+  expect(treasureStage([]).map(({ picture }) => picture)).toEqual([dragonStages.egg]);
 });
 
-test('5. seviyede zirve ejderhası görünür, hazine boşsa uyur', () => {
-  expect(dragonAt(5)).toBe(apexDragonPictures.awake);
-  expect(dragonAt(5, [])).toBe(apexDragonPictures.asleep);
+test.each<[number, DragonStage]>([
+  [10_000, 'hatchling'],
+  [1_000_000, 'baby'],
+  [2_500_000, 'young'],
+  [5_000_000, 'strong'],
+])('%i kuruş yatırılınca %s görünür', (costKurus, stage) => {
+  expect(dragonAt(costKurus)).toBe(dragonStages[stage]);
+});
+
+test('her türün yığını ejderhanın yanına dizilir', () => {
+  const kinds = new Set(mockInvestments.map(({ kind }) => kind));
+
+  expect(treasureStage(mockInvestments)).toHaveLength(1 + kinds.size);
 });

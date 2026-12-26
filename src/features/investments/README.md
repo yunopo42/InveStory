@@ -14,9 +14,14 @@ Yatırımlar bir ejderhanın inindeki hazine olarak görünür.
 | Boy | 1 | 2 | 3 | 4 | 5 |
 
 - Ejderha Mağarası'nın seviyesi yatırım hedefine göre artar (`src/engine/README.md`). Ölçü yatırılan tutardır, bugünkü değer etkilemez.
-- 5. seviyede ejderha zirve hâline dönüşür. Şimdilik yalnızca bu ekranda; köydeki ejderha ve mağaranın resmi değişmez.
-- Yatırım silinince yığın küçülür, hedefe alınan yol da kısalır.
-- Yatırım yoksa in boştur ve ejderha uyur.
+- Bu ekrandaki ejderha yatırdıkça büyür. Ölçü bütün yatırımların toplam yatırılan tutarıdır, hedefe ya da bugünkü değere bağlı değildir.
+
+| Yatırılan toplam | Yok | İlk yatırım | 10.000 TL | 25.000 TL | 50.000 TL |
+|---|---|---|---|---|---|
+| Ejderha | Kapalı yumurta | Yumurtadan çıkan yavru | Bebek | Genç | Güçlü |
+
+- Köydeki ejderha her zaman genç ejderdir.
+- Yatırım silinince yığın küçülür, hedefe alınan yol kısalır, toplam sınırın altına inerse ejderha önceki evresine döner.
 
 ## Bugünkü değer
 
@@ -35,7 +40,7 @@ Fiyatı çeken ve saklayan kod `src/shared/finance/exchange-rates.ts` ve `gold-p
 
 ## Dosyalar
 
-- `treasure.ts`: yığın boyları ve toplamlar
+- `treasure.ts`: yığın boyları, ejderhanın evresi ve toplamlar
 - `form-values.ts`: formu denetler
 - `kind-info.ts`: türlerin adı
 - `treasure-stage.ts`: adanın üstünde hangi yığının nerede ve ne boyda durduğu
@@ -44,7 +49,7 @@ Fiyatı çeken ve saklayan kod `src/shared/finance/exchange-rates.ts` ve `gold-p
 
 ## Çizimler
 
-Ekran, köydekilerle aynı olsun diye 3D modellerin resimlerini kullanır (`@/assets/images/places/manifest`). Rana'nın `images` klasöründeki SVG çizimleri ve onları gösteren `treasure-lair.tsx` şu an kullanılmıyor; Rana karar verene kadar yerinde duruyor. Çizim kuralları:
+Ekran, köydekilerle aynı olsun diye 3D modellerin resimlerini kullanır (`@/assets/images/places/manifest`). Ejderhanın evreleri `@/assets/images/dragons/manifest` içindedir. Rana'nın `images` klasöründeki SVG çizimleri ve onları gösteren `treasure-lair.tsx` şu an kullanılmıyor; Rana karar verene kadar yerinde duruyor. Çizim kuralları:
 
 - Yığınlar 120x100, zemin alttan 5 birim yukarıda. Bütün boylar aynı çizimi kullanır.
 - Ejderha 240x200, zemin alttan 6 birim yukarıda.
