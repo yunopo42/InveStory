@@ -97,6 +97,16 @@ export const buildingPictures: Record<BuildingType, readonly Picture[]> = {
   ].map(at(3.8)),
 };
 
+/** Bütçe konmamış harcama binası: küçük ama sağlam. */
+export const newBuildingPictures: Partial<Record<BuildingType, Picture>> = {
+  market: at(3.8)(require('./market_new.webp')),
+  restaurant: at(3.8)(require('./restaurant_new.webp')),
+  housing: at(3.8)(require('./housing_new.webp')),
+  transport: at(3.8)(require('./transport_new.webp')),
+  education: at(3.8)(require('./education_new.webp')),
+  entertainment: at(3.8)(require('./entertainment_new.webp')),
+};
+
 /** Hedef yapılarının inşaat aşamaları: %0, 25, 50, 75, 100. */
 export const goalPictures: Record<GoalStructure, readonly Picture[]> = {
   ship: [

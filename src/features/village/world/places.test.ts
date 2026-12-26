@@ -49,14 +49,14 @@ test('isim etiketine dokununca o bina seçilir, uzaktan bakınca etiketler yoktu
 });
 
 test('hedefin ilerlemesi inşaat aşamasını seçer', () => {
-  const [half] = placeGoals([goal('tatil', 'ship')], [contribution('tatil', 500)], today);
+  const [half] = placeGoals([goal('tatil', 'ship')], [contribution('tatil', 500)]);
 
   expect(half).toMatchObject({ id: 'tatil', structure: 'ship', stage: 2, percent: 50 });
 });
 
 test('aynı yapıdan ikiden çok hedef varsa süren hedefler önce gelir', () => {
   const goals = [goal('bitti', 'tower'), goal('a', 'tower'), goal('b', 'tower')];
-  const places = placeGoals(goals, [contribution('bitti', 1000)], today);
+  const places = placeGoals(goals, [contribution('bitti', 1000)]);
 
   expect(places.map(({ id }) => id)).toEqual(['a', 'b']);
   expect(places[0]).not.toMatchObject({ x: places[1].x, y: places[1].y });

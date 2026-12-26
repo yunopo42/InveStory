@@ -6,7 +6,7 @@ import math
 import random
 import bpy
 from mathutils import Matrix, Vector
-from kit import (apply, ball, box, cyl, front_window, glass, lamp_mat, mat, mesh, torus)
+from kit import (apply, ball, box, cyl, front_window, glass, lamp_mat, mat, mesh, tag, tagged, torus)
 
 STONE, STONE_D, STONE_L = '#BDB5A8', '#A0988C', '#CEC7BA'
 WOOD, WOOD_D, WOOD_L = '#9A6A42', '#6B4630', '#C29262'
@@ -35,7 +35,7 @@ def paving(w, d, z, color, n=26, x=0.0, y=0.0, seed=3):
 
 def stone_block(x, y, z, sx, sy, h, seed=1, color=STONE, accents=7):
     """Taş duvar; görünen yüzlerde öne çıkan taşlar."""
-    box(x, y, z, sx, sy, h, mat(color), 0.02)
+    tag([box(x, y, z, sx, sy, h, mat(color), 0.02)], 'stone')
     rnd = random.Random(seed)
     for face, span, half in (('l', sx, sy / 2), ('r', sy, sx / 2)):
         for _ in range(max(1, int(accents * span * h / 0.6))):
@@ -50,7 +50,7 @@ def stone_block(x, y, z, sx, sy, h, seed=1, color=STONE, accents=7):
 
 def framed_wall(x, y, z, sx, sy, h, color=PLASTER, wood=WOOD_D, braces=True):
     """Ahşap iskeletli sıvalı kat."""
-    box(x, y, z, sx, sy, h, mat(color, 0.9), 0.01)
+    tag([box(x, y, z, sx, sy, h, mat(color, 0.9), 0.01)], 'plaster')
     w, t = 0.06, 0.03
     m = mat(wood, 0.85)
     for px, py in ((-1, -1), (1, -1), (1, 1)):
@@ -88,8 +88,10 @@ def roof(x, y, z, sx, sy, h, colors, axis='x', over=0.14, rows=6, ridge=WOOD_D, 
     before = set(bpy.data.objects)
     # Üçgen alınlık
     a, b = length / 2 - 0.005, depth / 2
-    mesh([(-a, -b, 0), (-a, b, 0), (-a, 0, h), (a, -b, 0), (a, b, 0), (a, 0, h)],
-         [(0, 2, 1), (3, 4, 5), (0, 3, 5, 2), (1, 2, 5, 4), (0, 1, 4, 3)], mat(PLASTER, 0.9))
+    attic = mesh([(-a, -b, 0), (-a, b, 0), (-a, 0, h), (a, -b, 0), (a, b, 0), (a, 0, h)],
+                 [(0, 2, 1), (3, 4, 5), (0, 3, 5, 2), (1, 2, 5, 4), (0, 1, 4, 3)], mat(PLASTER, 0.9))
+    tag([attic], 'attic')
+    tiles = []
     for s in (-1, 1):
         for r in range(rows):
             d0, seg = run * r / rows, run / rows
@@ -101,20 +103,24 @@ def roof(x, y, z, sx, sy, h, colors, axis='x', over=0.14, rows=6, ridge=WOOD_D, 
                 py, pz = s * (half - mid * math.cos(slope)), mid * math.sin(slope) - drop
                 o = box(px, py, pz + 0.015, w * 0.97, seg * 1.3, 0.04, mat(rnd.choice(colors), 0.8), 0)
                 o.rotation_euler = (-s * (slope - 0.1), 0, 0)
+                tiles.append(o)
         for e in (-1, 1):
             beam((e * L / 2, s * half, -drop + 0.02), (e * L / 2, 0, h + 0.03), 0.055, mat(ridge, 0.85))
     box(0, 0, h + 0.03, L + 0.05, 0.09, 0.06, mat(ridge, 0.85), 0.012)
+    tag(tiles, 'tile')
     apply(before, Matrix.Translation((x, y, z)) @ Matrix.Rotation(0 if axis == 'x' else math.pi / 2, 4, 'Z'))
 
 
 def cone_roof(x, y, z, r, h, colors, sides=12, tip=True):
     """Kule külahı: üst üste binen halkalar."""
     rows = 5
+    rings = []
     for i in range(rows):
         a, b = 1 - i / rows, 1 - (i + 1) / rows
-        cyl(x, y, z + h * i / rows, r * (a + 0.05), h / rows + 0.01, mat(colors[i % len(colors)], 0.8), r * b + 0.01, sides, smooth=False)
+        rings.append(cyl(x, y, z + h * i / rows, r * (a + 0.05), h / rows + 0.01, mat(colors[i % len(colors)], 0.8), r * b + 0.01, sides, smooth=False))
     if tip:
-        ball(x, y, z + h + 0.02, 0.045, mat(GOLD, 0.35, 0.3), detail=2)
+        rings.append(ball(x, y, z + h + 0.02, 0.045, mat(GOLD, 0.35, 0.3), detail=2))
+    tag(rings, 'cone')
 
 
 def door(face, x, y, z, w=0.24, h=0.36, color=WOOD, frame=STONE_L):
@@ -150,9 +156,10 @@ def window(face, half, u, z, w=0.2, h=0.2, off=(0, 0), shutters=None):
         for s in (-1, 1):
             q = u + s * (w / 2 + 0.065)
             if face == 'l':
-                box(q, -half - 0.015, z + 0.01, 0.085, 0.03, h + 0.03, mat(shutters), 0.006)
+                o = box(q, -half - 0.015, z + 0.01, 0.085, 0.03, h + 0.03, mat(shutters), 0.006)
             else:
-                box(half + 0.015, q, z + 0.01, 0.03, 0.085, h + 0.03, mat(shutters), 0.006)
+                o = box(half + 0.015, q, z + 0.01, 0.03, 0.085, h + 0.03, mat(shutters), 0.006)
+            tag([o], 'shutter')
     for o in set(bpy.data.objects) - before:
         o.location.x += off[0]
         o.location.y += off[1]
@@ -160,7 +167,7 @@ def window(face, half, u, z, w=0.2, h=0.2, off=(0, 0), shutters=None):
 
 def chimney(x, y, z, h=0.5, s=0.16):
     stone_block(x, y, z, s, s, h, 5, '#A89A8C', 3)
-    box(x, y, z + h, s + 0.06, s + 0.06, 0.05, mat(STONE_D), 0.01)
+    tag([box(x, y, z + h, s + 0.06, s + 0.06, 0.05, mat(STONE_D), 0.01)], 'cap')
     # Uygulama dumanı buradan çıkarır (bake.static_model).
     top = bpy.data.objects.new('smoke', None)
     top.location = (x, y, z + h + 0.08)
@@ -198,6 +205,7 @@ def banner(face, x, y, z, w=0.16, h=0.36, color='#25857A', trim=GOLD):
         mesh(v, [tuple(range(5))[::-1]], mat(c, 0.85))
 
 
+@tagged('goods')
 def barrel(x, y, z, s=1.0):
     cyl(x, y, z, 0.075 * s, 0.09 * s, mat(WOOD), 0.092 * s, 10)
     cyl(x, y, z + 0.09 * s, 0.092 * s, 0.09 * s, mat(WOOD), 0.075 * s, 10)
@@ -205,17 +213,20 @@ def barrel(x, y, z, s=1.0):
         torus(x, y, z + q * s, 0.087 * s, 0.009 * s, mat('#5C5550'))
 
 
+@tagged('goods')
 def crate_of(x, y, z, color, s=1.0):
     box(x, y, z, 0.22 * s, 0.18 * s, 0.1 * s, mat(WOOD_L), 0.008)
     for i in range(6):
         ball(x + ((i % 3) - 1) * 0.06 * s, y + ((i // 3) - 0.5) * 0.075 * s, z + 0.115 * s, 0.038 * s, mat(color, 0.6), detail=1)
 
 
+@tagged('goods')
 def hay(x, y, z, s=1.0):
     bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.14 * s, depth=0.24 * s, location=(x, y, z + 0.14 * s), rotation=(math.radians(90), 0, math.radians(35)))
     bpy.context.object.data.materials.append(mat('#E3B94E', 0.95))
 
 
+@tagged('goods')
 def sack(x, y, z, s=1.0, color='#C9A46A'):
     ball(x, y, z + 0.08 * s, 0.09 * s, mat(color, 0.95), (1, 1, 1.05), 2)
     cyl(x, y, z + 0.155 * s, 0.03 * s, 0.05 * s, mat(color, 0.95), 0.05 * s, 8)
@@ -243,7 +254,7 @@ def battlement(x, y, z, sx, sy, color=STONE, t=0.09, tooth=0.13):
 
 
 def round_tower(x, y, z, r, h, colors, roof_h=0.6, sides=12, color=STONE, seed=1):
-    cyl(x, y, z, r * 1.08, h, mat(color), r, sides, smooth=False)
+    tag([cyl(x, y, z, r * 1.08, h, mat(color), r, sides, smooth=False)], 'stone')
     rnd = random.Random(seed)
     for _ in range(int(26 * h * r)):
         a = rnd.uniform(-math.pi * 0.72, math.pi * 0.22)

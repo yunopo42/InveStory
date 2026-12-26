@@ -9,21 +9,28 @@ interface PreferencesValue {
   update: (change: Partial<Preferences>) => Promise<void>;
 }
 
-const defaults: Preferences = { villageName: '', tourDone: false, avatar: null };
+export const defaultPreferences: Preferences = {
+  villageName: '',
+  tourDone: false,
+  periodStartDay: 1,
+  planDone: false,
+  seenPeriodStart: null,
+  avatar: null,
+};
 
 const PreferencesContext = createContext<PreferencesValue | null>(null);
 
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [preferences, setPreferences] = useState<Preferences | null>(null);
   /** Arka arkaya gelen iki değişiklik birbirini silmesin diye son hâl burada tutulur. */
-  const latest = useRef(defaults);
+  const latest = useRef(defaultPreferences);
 
   useEffect(() => {
     storage.preferences
       .get()
-      .then((saved) => ({ ...defaults, ...saved }))
-      // Okunamazsa tanıtım yeniden açılmasın; köyün adı varsayılana döner.
-      .catch(() => ({ ...defaults, tourDone: true }))
+      .then((saved) => ({ ...defaultPreferences, ...saved }))
+      // Okunamazsa tanıtım ve kurulum yeniden açılmasın; diğerleri varsayılana döner.
+      .catch(() => ({ ...defaultPreferences, tourDone: true, planDone: true }))
       .then((read) => {
         latest.current = read;
         setPreferences(read);

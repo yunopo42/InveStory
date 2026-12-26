@@ -5,9 +5,8 @@ import { pilePictures } from '@/assets/images/places/manifest';
 import { goldSourceText, rateOf, rateSourceText } from '@/shared/finance/market-value';
 import { formatTl } from '@/shared/format/money';
 import { Radius, Spacing } from '@/shared/theme/theme';
-import type { BuildingLevel, Investment, MarketPrices } from '@/shared/types';
+import type { Investment, MarketPrices } from '@/shared/types';
 import { Card } from '@/shared/ui/card';
-import { LevelGems } from '@/shared/ui/level-gems';
 import { ThemedText } from '@/shared/ui/themed-text';
 import { ThemedView } from '@/shared/ui/themed-view';
 
@@ -17,18 +16,14 @@ import { treasurePiles, treasureTotals } from './treasure';
 interface TreasureSummaryProps {
   investments: readonly Investment[];
   prices: MarketPrices;
-  level: BuildingLevel;
 }
 
-export function TreasureSummary({ investments, prices, level }: TreasureSummaryProps) {
+export function TreasureSummary({ investments, prices }: TreasureSummaryProps) {
   const { costKurus, profitKurus } = treasureTotals(investments);
 
   return (
     <Card style={styles.card}>
-      <View style={styles.header}>
-        <ThemedText type="heading">Ejderhanın hazinesi</ThemedText>
-        <LevelGems level={level} size={12} />
-      </View>
+      <ThemedText type="heading">Ejderhanın hazinesi</ThemedText>
       <View style={styles.piles}>
         {treasurePiles(investments).map(({ kind, valueKurus }) => (
           <ThemedView key={kind} type="background" style={styles.pile}>

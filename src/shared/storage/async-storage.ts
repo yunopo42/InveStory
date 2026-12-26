@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { ExchangeRates, GoldPrice, Preferences, VillageState } from '@/shared/types';
+import type { ExchangeRates, GoldPrice, Preferences } from '@/shared/types';
 
 import type { Repository, Storage } from './types';
 
@@ -48,10 +48,7 @@ export const asyncStorage: Storage = {
   investments: createRepository('investments'),
   goals: createRepository('goals'),
   contributions: createRepository('contributions'),
-  village: {
-    get: () => read<VillageState>('village'),
-    set: (state) => write('village', state),
-  },
+  targets: createRepository('targets'),
   preferences: {
     get: () => read<Preferences>('preferences'),
     set: (preferences) => write('preferences', preferences),
@@ -64,10 +61,10 @@ export const asyncStorage: Storage = {
     get: () => read<GoldPrice>('goldPrice'),
     set: (price) => write('goldPrice', price),
   },
-  replaceAll: (snapshot) =>
+  replace: (lists) =>
     inOrder(() =>
       AsyncStorage.multiSet(
-        Object.entries(snapshot).map(([key, value]) => [KEY_PREFIX + key, JSON.stringify(value)])
+        Object.entries(lists).map(([key, value]) => [KEY_PREFIX + key, JSON.stringify(value)])
       )
     ),
 };

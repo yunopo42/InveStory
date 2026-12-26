@@ -2,7 +2,7 @@ import { Baloo2_700Bold } from '@expo-google-fonts/baloo-2/700Bold';
 import { Nunito_500Medium } from '@expo-google-fonts/nunito/500Medium';
 import { Nunito_700Bold } from '@expo-google-fonts/nunito/700Bold';
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 
 import { EntryProvider } from '@/shared/entry/entry-provider';
@@ -11,9 +11,11 @@ import { IntroProvider } from '@/shared/intro/intro-provider';
 import { PreferencesProvider } from '@/shared/preferences/preferences-provider';
 import { Colors } from '@/shared/theme/theme';
 import { useColorScheme } from '@/shared/theme/use-color-scheme';
-import AppTabs from '@/shared/ui/app-tabs';
 
 export { CrashScreen as ErrorBoundary } from '@/shared/ui/crash-screen';
+
+// Sayfa doğrudan adresiyle açılınca da geri dönülecek yer köy olsun.
+export const unstable_settings = { anchor: '(tabs)' };
 
 // Açılış resmini bulut perdesi hazır olunca kendimiz kaldırırız, arada boş ekran görünmez.
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -42,7 +44,8 @@ export default function RootLayout() {
         <FinanceProvider>
           <IntroProvider>
             <EntryProvider>
-              <AppTabs />
+              {/* Sekmeler `(tabs)` klasöründedir; diğer sayfalar onların üstüne açılır. */}
+              <Stack screenOptions={{ headerShown: false }} />
             </EntryProvider>
           </IntroProvider>
         </FinanceProvider>

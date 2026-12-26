@@ -1,6 +1,6 @@
 import { useIsFocused } from 'expo-router';
-import { useEffect, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -15,6 +15,7 @@ import { useColorScheme } from '@/shared/theme/use-color-scheme';
 import { useTheme } from '@/shared/theme/use-theme';
 
 import { DriftingClouds, useDrift, type CloudSpot } from './drifting-clouds';
+import { Icon } from './icon';
 import { IsleStage, type StageItem } from './isle-stage';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
@@ -42,13 +43,17 @@ interface SceneScreenProps {
   /** Başlığın altındaki büyük bilgi, çoğunlukla ekranın ana tutarı. */
   hero?: ReactNode;
   note?: string;
+  /** Sekme olmayan sayfalarda geri düğmesi. */
+  onBack?: () => void;
+  /** Değişince sayfa başa döner; aynı ekranda başka bir kayda geçmek için. */
+  subject?: string;
   /** Adanın üstündeki yapılar. */
   stage: readonly StageItem[];
   children: ReactNode;
 }
 
 /** Köy dışındaki sekmelerin ortak düzeni: üstte yüzen adalı gökyüzü, altında bulutlardan çıkan içerik. */
-export function SceneScreen({ title, hero, note, stage, children }: SceneScreenProps) {
+export function SceneScreen({ title, hero, note, onBack, subject, stage, children }: SceneScreenProps) {
   const theme = useTheme();
   const night = useColorScheme() === 'dark';
   const insets = useSafeAreaInsets();
@@ -59,6 +64,11 @@ export function SceneScreen({ title, hero, note, stage, children }: SceneScreenP
   const enter = useSharedValue(0);
   const apart = useSharedValue(1);
   const scroll = useSharedValue(0);
+  const scroller = useRef<Animated.ScrollView>(null);
+
+  useEffect(() => {
+    if (subject !== undefined) scroller.current?.scrollTo({ y: 0, animated: true });
+  }, [subject]);
 
   useEffect(() => {
     if (!focused) return;
@@ -83,7 +93,11 @@ export function SceneScreen({ title, hero, note, stage, children }: SceneScreenP
 
   return (
     <ThemedView style={styles.fill}>
-      <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={styles.content}>
+      <Animated.ScrollView
+        ref={scroller}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={styles.content}>
         <ThemedView type="sky" style={[styles.sky, { paddingTop: insets.top + Spacing.three }]}>
           {/* Yukarı çekince göğün devamı görünür. */}
           <ThemedView type="sky" style={styles.beyond} />
@@ -92,13 +106,26 @@ export function SceneScreen({ title, hero, note, stage, children }: SceneScreenP
           </View>
           <View style={[styles.head, wide && styles.wideHead]}>
             <Animated.View style={[styles.texts, wide && styles.wideTexts, texts]}>
-              <ThemedText
-                type="title"
-                accessibilityRole="header"
-                themeColor="onSky"
-                style={styles.besideAvatar}>
-                {title}
-              </ThemedText>
+              <View style={[styles.title, styles.besideAvatar]}>
+                {onBack && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Geri"
+                    onPress={onBack}
+                    style={({ pressed }) => pressed && styles.pressed}>
+                    <ThemedView type="backgroundElement" style={styles.back}>
+                      <Icon name="previous" />
+                    </ThemedView>
+                  </Pressable>
+                )}
+                <ThemedText
+                  type="title"
+                  accessibilityRole="header"
+                  themeColor="onSky"
+                  style={styles.titleText}>
+                  {title}
+                </ThemedText>
+              </View>
               {hero}
               {note && (
                 <ThemedText type="small" themeColor="onSky">
@@ -113,7 +140,7 @@ export function SceneScreen({ title, hero, note, stage, children }: SceneScreenP
           <View style={[StyleSheet.absoluteFill, styles.scenery, night && styles.night]}>
             <DriftingClouds spots={NEAR_CLOUDS} drift={drift} apart={apart} distance={80} />
           </View>
-          <View style={[styles.avatar, { top: insets.top + Spacing.two }]}>
+          <View style={[styles.avatar, { top: insets.top + Spacing.one }]}>
             <AvatarButton />
           </View>
         </ThemedView>
@@ -165,6 +192,24 @@ const styles = StyleSheet.create({
   },
   texts: {
     alignSelf: 'stretch',
+  },
+  title: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two + Spacing.one,
+  },
+  titleText: {
+    flexShrink: 1,
+  },
+  back: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
+  },
+  pressed: {
+    opacity: 0.6,
   },
   wideTexts: {
     flex: 1,

@@ -1,13 +1,16 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { buildingPictures } from '@/assets/images/places/manifest';
 import { spendingSummary } from '@/engine';
 import { useOpenEntry, type Entry } from '@/shared/entry/entry-provider';
 import { budgetColors, budgetText, usedPercent } from '@/shared/finance/budget-text';
 import { buildingInfo } from '@/shared/finance/building-info';
+import { missingPlan } from '@/shared/finance/building-need';
 import { categoryLabels } from '@/shared/finance/categories';
 import { useFinance } from '@/shared/finance/finance-provider';
+import { pictureOf } from '@/shared/finance/pictures';
+import { TargetForm } from '@/shared/plan/target-form';
 import { Spacing } from '@/shared/theme/theme';
 import type { BuildingState, BuildingType, SpendingBuildingType } from '@/shared/types';
 import { ActionButton } from '@/shared/ui/action-button';
@@ -52,24 +55,29 @@ function actionsFor(type: BuildingType): Actions {
 export function BuildingPanel({ building, onClose }: { building: BuildingState; onClose: () => void }) {
   const router = useRouter();
   const openEntry = useOpenEntry();
-  const { records, balances, summary, month } = useFinance();
+  const { records, balances, summary, period, startDay, today } = useFinance();
+  const [settingTarget, setSettingTarget] = useState(false);
   if (!records || !summary) return null;
 
-  const { type, level } = building;
+  const { type, level, percent, stars } = building;
   const { name, meaning } = buildingInfo[type];
   const { page, entry } = actionsFor(type);
   const spending = isSpending(type)
-    ? spendingSummary(type, records.transactions, records.budgets, month)
+    ? spendingSummary(type, records.transactions, records.budgets, period, startDay)
     : null;
+  const missing = missingPlan(building);
+  // Hedefi olmayan ya da dolan bina önce yeni hedef ister.
+  const asksTarget = (type === 'bank' || type === 'investment') && (percent === null || percent >= 100);
 
   return (
     <PlacePanel
-      picture={buildingPictures[type][level - 1]}
+      picture={pictureOf(building)}
       title={name}
       meaning={meaning}
-      level={level}
+      level={missing ? undefined : level}
+      stars={stars}
       onClose={onClose}>
-      <StatRows stats={buildingStats(type, { records, balances, summary, month })} />
+      <StatRows stats={buildingStats(type, { records, balances, summary, period, startDay, today })} />
       {spending && isSpending(type) && (
         <>
           {spending.budgetKurus !== null && (
@@ -84,13 +92,37 @@ export function BuildingPanel({ building, onClose }: { building: BuildingState; 
           </ThemedText>
         </>
       )}
+      {!spending && percent !== null && (
+        <ProgressBar label={`${name} ilerlemesi`} percent={percent} themeColor="gold" />
+      )}
       <ThemedText type="small" themeColor="textSecondary">
         {levelHint(building)}
       </ThemedText>
       <View style={styles.buttons}>
-        <ActionButton label={page.label} primary={!entry} onPress={() => router.navigate(page.href)} />
-        {entry && <ActionButton label={entry.label} primary onPress={() => openEntry(entry.open)} />}
+        {asksTarget ? (
+          <ActionButton
+            label={percent === null ? 'Hedef koy' : 'Yeni hedef koy'}
+            primary
+            onPress={() => setSettingTarget(true)}
+          />
+        ) : (
+          <ActionButton
+            label={missing ?? page.label}
+            primary={!entry || missing !== null}
+            onPress={() => router.navigate(page.href)}
+          />
+        )}
+        {entry && (
+          <ActionButton
+            label={entry.label}
+            primary={!asksTarget && missing === null}
+            onPress={() => openEntry(entry.open)}
+          />
+        )}
       </View>
+      {asksTarget && settingTarget && (
+        <TargetForm building={type} onClose={() => setSettingTarget(false)} />
+      )}
     </PlacePanel>
   );
 }

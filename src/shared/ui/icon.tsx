@@ -27,6 +27,8 @@ const icons = {
   remove: { ios: 'trash', android: 'delete', web: 'delete' },
   play: { ios: 'play.fill', android: 'play_arrow', web: 'play_arrow' },
   lock: { ios: 'lock.fill', android: 'lock', web: 'lock' },
+  calendar: { ios: 'calendar', android: 'calendar_month', web: 'calendar_month' },
+  history: { ios: 'clock.arrow.circlepath', android: 'history', web: 'history' },
   star: { ios: 'star.fill', android: 'star', web: 'star' },
 } satisfies Record<string, IconNames>;
 

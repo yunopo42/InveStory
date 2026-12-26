@@ -2,6 +2,8 @@
 
 Eksenler: +x ekranda sağ öne, -y sol öne, +z yukarı bakar. Bina zemini 2x2 birimdir.
 """
+import functools
+import itertools
 import math
 import random
 import bpy  # bmesh ve mathutils'ten önce yüklenmeli
@@ -11,11 +13,34 @@ from mathutils import Vector
 ELEVATION = math.radians(60)  # Düşeyden 60 derece: zemin karosu 2:1 eşkenar dörtgen olur.
 
 _materials = {}
+_ids = itertools.count(1)
+
+
+def tag(objects, part):
+    """Yıpranma adımının (wear.py) tanıdığı parça. Birlikte çizilenler aynı `of` numarasını taşır."""
+    number = next(_ids)
+    for o in objects:
+        o['part'], o['of'] = part, number
+
+
+def tagged(part):
+    """Fonksiyonun çizdiği her şeyi tek parça sayar: devrilen fıçı, kuruyan ağaç, kaybolan mal."""
+    def wrap(draw):
+        @functools.wraps(draw)
+        def run(*args, **options):
+            before = set(bpy.data.objects)
+            result = draw(*args, **options)
+            tag(set(bpy.data.objects) - before, part)
+            return result
+        return run
+    return wrap
 
 
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    global _ids
     _materials.clear()
+    _ids = itertools.count(1)
     random.seed(7)
 
 
@@ -157,6 +182,7 @@ def front_window(face, u, z, w, h, half, frame='#FFF6E5', sill=True):
             box(half + 0.035, u, z - 0.02, 0.08, w + 0.09, 0.025, mat(frame), 0.006)
 
 
+@tagged('cloth')
 def awning(face, half, z, width, colors, depth=0.24, drop=0.13, stripes=8, center=0.0):
     """Çizgili tente."""
     w = width / stripes
@@ -175,6 +201,7 @@ def awning(face, half, z, width, colors, depth=0.24, drop=0.13, stripes=8, cente
 LEAF = ['#5FA84F', '#74BB58', '#4E9450']
 
 
+@tagged('tree')
 def tree(x, y, z=0.0, s=1.0, kind='round'):
     cyl(x, y, z, 0.035 * s, 0.2 * s, mat('#8A5F3C'), 0.028 * s, 10)
     if kind == 'pine':
@@ -186,6 +213,7 @@ def tree(x, y, z=0.0, s=1.0, kind='round'):
         ball(x + 0.06 * s, y - 0.03 * s, z + 0.44 * s, 0.11 * s, mat(LEAF[1]), detail=2)
 
 
+@tagged('plant')
 def bush(x, y, z=0.0, s=1.0, flower=None):
     ball(x, y, z + 0.05 * s, 0.085 * s, mat(LEAF[1]), detail=2)
     ball(x + 0.07 * s, y - 0.02 * s, z + 0.04 * s, 0.065 * s, mat(LEAF[0]), detail=2)
@@ -194,6 +222,7 @@ def bush(x, y, z=0.0, s=1.0, flower=None):
             ball(x + dx * s, y + dy * s, z + dz * s, 0.018 * s, mat(flower), detail=1)
 
 
+@tagged('plant')
 def planter(face, half, u, z, w=0.26, flower='#F2708A'):
     """Pencere önü çiçekliği."""
     if face == 'l':

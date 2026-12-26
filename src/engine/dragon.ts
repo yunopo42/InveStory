@@ -6,21 +6,24 @@ import type {
   DragonState,
   Goal,
   Kurus,
+  PeriodKey,
   SpendingBuildingType,
 } from '@/shared/types';
 
 import { CELEBRATION_DAYS, EXCITEMENT_DAYS } from './constants';
 import { goalProgress } from './goals';
-import { isInMonth, isWithinDays } from './month';
-import type { MonthlyFlow } from './summary';
+import { isInPeriod, isWithinDays } from './period';
+import type { PeriodFlow } from './summary';
 
 export interface DragonInput {
   goals: readonly Goal[];
   contributions: readonly Contribution[];
   buildings: Record<BuildingType, BuildingState>;
   spendingTypes: readonly SpendingBuildingType[];
-  flow: MonthlyFlow;
+  flow: PeriodFlow;
   cashKurus: Kurus;
+  period: PeriodKey;
+  startDay: number;
   today: DateString;
 }
 
@@ -35,6 +38,8 @@ export function dragonState({
   spendingTypes,
   flow,
   cashKurus,
+  period,
+  startDay,
   today,
 }: DragonInput): DragonState {
   const deposits = contributions
@@ -43,7 +48,7 @@ export function dragonState({
 
   const completed = goals.find(
     (goal) =>
-      goalProgress(goal, contributions, today).done &&
+      goalProgress(goal, contributions).done &&
       deposits.some((item) => item.goalId === goal.id && isWithinDays(item.date, today, CELEBRATION_DAYS))
   );
   if (completed) return { mood: 'celebrating', goalId: completed.id };
@@ -56,9 +61,8 @@ export function dragonState({
   const recent = deposits.find((item) => isWithinDays(item.date, today, EXCITEMENT_DAYS));
   if (recent) return { mood: 'excited', goalId: recent.goalId };
 
-  const month = today.slice(0, 7);
-  const savedThisMonth = deposits.some((item) => isInMonth(item.date, month));
-  if (savedThisMonth || flow.incomeKurus > flow.expenseKurus) return { mood: 'happy' };
+  const savedThisPeriod = deposits.some((item) => isInPeriod(item.date, period, startDay));
+  if (savedThisPeriod || flow.incomeKurus > flow.expenseKurus) return { mood: 'happy' };
 
   return { mood: 'calm' };
 }

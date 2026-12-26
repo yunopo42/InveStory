@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { useFinance } from '@/shared/finance/finance-provider';
+import { TargetCard } from '@/shared/plan/target-card';
 import type { Investment } from '@/shared/types';
 import { ActionButton } from '@/shared/ui/action-button';
 import { Appear } from '@/shared/ui/appear';
@@ -51,25 +52,33 @@ export function InvestmentsScreen() {
       }
       stage={treasureStage(investments, level)}>
       {investments.length === 0 ? (
-        <Appear order={0}>
-          <Card>
-            <ThemedText type="heading">Hazineni kurmaya başla</ThemedText>
-            <ThemedText>
-              Altın, döviz, fon ya da hisse: her tür burada ayrı bir yığın olur. İlkini ekleyince
-              ejderha uyanır.
-            </ThemedText>
-            <ActionButton label="İlk yatırımını ekle" primary onPress={() => setEditing('new')} />
-          </Card>
-        </Appear>
+        <>
+          <Appear order={0}>
+            <Card>
+              <ThemedText type="heading">Hazineni kurmaya başla</ThemedText>
+              <ThemedText>
+                Altın, döviz, fon ya da hisse: her tür burada ayrı bir yığın olur. İlkini ekleyince
+                ejderha uyanır.
+              </ThemedText>
+              <ActionButton label="İlk yatırımını ekle" primary onPress={() => setEditing('new')} />
+            </Card>
+          </Appear>
+          <Appear order={1}>
+            <TargetCard building="investment" />
+          </Appear>
+        </>
       ) : (
         <>
           <Appear order={0}>
-            <TreasureSummary investments={investments} prices={prices} level={level} />
+            <TreasureSummary investments={investments} prices={prices} />
           </Appear>
           <Appear order={1}>
             <ActionButton label="Yatırım ekle" icon="add" primary onPress={() => setEditing('new')} />
           </Appear>
           <Appear order={2}>
+            <TargetCard building="investment" />
+          </Appear>
+          <Appear order={3}>
             <InvestmentList investments={investments} onSelect={setEditing} />
           </Appear>
         </>

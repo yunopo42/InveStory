@@ -1,9 +1,14 @@
-"""Köyün on bir binası. Her fonksiyon 1-5 arası seviyeyi çizer; seviye arttıkça bina zenginleşir, hiç küçülmez."""
+"""Köyün on bir binası.
+
+Büyüyen beş bina (kale, banka, hazine, mağara, çiftlik) 1-5 arası seviyeyi çizer. Altı harcama binası her
+dönem tam hâliyle başlar: `full` tam bina, değilse bütçe konmamış küçük hâli. Yıpranmış hâlleri wear.py çıkarır.
+"""
 import math
 import random
 import bpy
 from mathutils import Euler, Matrix
-from kit import (apply, awning, ball, box, bush, cyl, front_window, gable, lamp_mat, mat, mesh, planter, torus, tree)
+from kit import (apply, awning, ball, box, bush, cyl, front_window, gable, lamp_mat, mat, mesh, planter, tag, tagged, torus,
+                 tree)
 from parts import (CREAM, GOLD, PLASTER, STONE, STONE_D, STONE_L, WOOD, WOOD_D, WOOD_L, banner, barrel, battlement,
                    beam, chimney, cone_roof, crate_of, door, flagpole, framed_wall, hay, lantern, moved, paving, roof,
                    round_tower, sack, stone_block, wheel, window, yard)
@@ -197,20 +202,20 @@ def lair(level):
     dragon.lair(level)
 
 
-def market(level):
+def market(full):
     """Pazar: tezgâhlar ve dükkân."""
     z = yard(2.1, 2.1, '#D9C59B', '#BCA675')
     paving(1.8, 1.8, z, '#C8B385', 18)
 
     def shop():
-        h = 0.42 if level < 3 else 0.44
+        h = 0.44 if full else 0.42
         stone_block(0, 0, 0, 1.05, 0.85, 0.14, 2)
         framed_wall(0, 0, 0.14, 1.0, 0.8, h, '#F0E0B8')
         door('l', -0.3, -0.42, 0.04, 0.22, 0.38)
         window('l', 0.4, 0.2, 0.24, 0.28, 0.2)
         window('r', 0.5, 0.0, 0.24, 0.26, 0.2)
         t = 0.14 + h
-        if level >= 3:
+        if full:
             box(0, 0, t, 1.1, 0.9, 0.05, mat(WOOD_D), 0.01)
             framed_wall(0, 0, t + 0.05, 1.06, 0.86, 0.38, '#F0E0B8')
             for u in (-0.28, 0.28):
@@ -218,7 +223,7 @@ def market(level):
             window('r', 0.53, 0.0, t + 0.14, 0.18, 0.18, shutters='#3E8E5A')
             t += 0.43
         roof(0, 0, t, 1.06, 0.86, 0.42, GREEN, 'x')
-        if level >= 5:
+        if full:
             cyl(-0.1, 0, t + 0.36, 0.13, 0.22, mat(PLASTER), sides=8, smooth=False)
             cone_roof(-0.1, 0, t + 0.58, 0.17, 0.32, GREEN, 8)
 
@@ -235,20 +240,21 @@ def market(level):
         awning('l', -0.18, 0.55, w + 0.12, colors, 0.44, 0.15, 6)
 
     moved(lambda: stall(('#D8453A', CREAM), ('#F28C28', '#D93A3A', '#8CCB4A')), -0.35, -0.55, z)
-    if level >= 2:
+    if full:
         moved(lambda: stall(('#2F8F66', CREAM), ('#F9C846', '#8E5BC0', '#F28C28')), 0.5, -0.55, z)
-    if level >= 4:
+    if full:
         moved(lambda: stall(('#3F6E9A', CREAM), ('#D93A3A', '#F9C846', '#8CCB4A')), 0.72, 0.1, z, 90)
     barrel(0.42, 0.3, z)
     sack(0.62, 0.62, z, 1.0)
     sack(0.48, 0.72, z, 0.8)
-    if level >= 3:
+    if full:
         barrel(0.28, 0.85, z)
         crate_of(0.85, 0.75, z, '#8CCB4A')
     lantern(-0.92, -0.92, z)
     flagpole(0.95, 0.95, z, 0.9)
 
 
+@tagged('goods')
 def table(x, y, z, cloth=None):
     cyl(x, y, z, 0.03, 0.14, mat(WOOD_D), sides=6)
     cyl(x, y, z + 0.14, 0.13, 0.025, mat(cloth or WOOD_L), sides=12)
@@ -257,11 +263,11 @@ def table(x, y, z, cloth=None):
     cyl(x + 0.03, y - 0.03, z + 0.165, 0.022, 0.05, mat(GOLD, 0.5, 0.2), sides=8)
 
 
-def restaurant(level):
+def restaurant(full):
     """Han: restoran."""
     z = yard(2.1, 2.1, '#D6BE97', '#B89F74')
     paving(1.8, 1.8, z, '#C4AB80', 18)
-    w, d = (1.1, 0.95) if level < 4 else (1.2, 1.05)
+    w, d = (1.2, 1.05) if full else (1.1, 0.95)
 
     def inn():
         stone_block(0, 0, 0, w, d, 0.46, 7, '#BFAE98', 8)
@@ -269,24 +275,24 @@ def restaurant(level):
         window('l', d / 2, w * 0.22, 0.13, 0.26, 0.2)
         window('r', w / 2, 0.0, 0.13, 0.28, 0.2)
         t = 0.46
-        if level >= 2:
+        if full:
             box(0, 0, t, w + 0.12, d + 0.12, 0.05, mat(WOOD_D), 0.01)
             framed_wall(0, 0, t + 0.05, w + 0.08, d + 0.08, 0.4)
             for u in (-0.3, 0.3):
                 window('l', d / 2 + 0.04, u, t + 0.15, 0.17, 0.18)
                 window('r', w / 2 + 0.04, u * 0.85, t + 0.15, 0.17, 0.18)
             t += 0.45
-        if level >= 5:
+        if full:
             box(0, 0, t, w + 0.2, d + 0.2, 0.05, mat(WOOD_D), 0.01)
             framed_wall(0, 0, t + 0.05, w + 0.16, d + 0.16, 0.34)
             for u in (-0.3, 0.3):
                 window('l', d / 2 + 0.08, u, t + 0.12, 0.17, 0.16, shutters='#A83E2E')
                 window('r', w / 2 + 0.08, u * 0.85, t + 0.12, 0.17, 0.16, shutters='#A83E2E')
             t += 0.39
-        over = 0.08 * (level >= 2) + 0.08 * (level >= 5)
+        over = 0.16 if full else 0
         roof(0, 0, t, w + over, d + over, 0.56, RED, 'x')
         chimney(0.28, 0.2, t + 0.12, 0.6)
-        if level >= 3:
+        if full:
             for u in (-0.28,):
                 moved(lambda: (framed_wall(0, 0, 0, 0.26, 0.3, 0.2, braces=False), front_window('l', 0, 0.03, 0.12, 0.12, 0.15, WOOD_D), roof(0, 0, 0.2, 0.26, 0.3, 0.16, RED, 'y', 0.05, 3)), u, -d * 0.26, t + 0.12)
         # Asılı tabela: kızarmış but
@@ -294,13 +300,13 @@ def restaurant(level):
         box(-w / 2 - 0.02, -d / 2 - 0.2, 0.26, 0.03, 0.2, 0.2, mat(WOOD_L), 0.01)
 
     moved(inn, -0.32, 0.38, z)
-    if level >= 2:
+    if full:
         moved(lambda: awning('l', 0, 0, 0.5, ('#C9402F', CREAM), 0.2, 0.09, 6), 0.0, -0.1, z + 0.44)
     table(-0.62, -0.68, z, '#C9402F')
     table(0.1, -0.72, z)
-    if level >= 3:
+    if full:
         table(0.72, -0.35, z, '#C9402F')
-    if level >= 4:
+    if full:
         table(0.78, 0.35, z)
         bush(0.5, 0.95, z, 1.0, '#FF6F91')
     barrel(0.5, 0.05, z)
@@ -309,12 +315,12 @@ def restaurant(level):
     flagpole(0.95, 0.95, z, 0.9)
 
 
-def housing(level):
+def housing(full):
     """Ev: konut giderleri."""
     z = yard(2.1, 2.1, '#A3C67A', '#8FB765')
     paving(0.3, 0.9, z, '#D8CDB9', 7, -0.45, -0.62)
-    w, d = [(0.8, 0.7), (0.92, 0.8), (1.0, 0.85), (1.05, 0.9), (1.1, 0.95)][level - 1]
-    colors = THATCH if level < 3 else BLUE
+    w, d = (1.1, 0.95) if full else (0.8, 0.7)
+    colors = BLUE if full else THATCH
 
     def cottage():
         stone_block(0, 0, 0, w + 0.04, d + 0.04, 0.12, 9)
@@ -323,7 +329,7 @@ def housing(level):
         window('l', d / 2, w * 0.24, 0.24, 0.2, 0.19, shutters='#3F7F8C')
         window('r', w / 2, 0.0, 0.24, 0.22, 0.19, shutters='#3F7F8C')
         t = 0.54
-        if level >= 4:
+        if full:
             box(0, 0, t, w + 0.1, d + 0.1, 0.045, mat(WOOD_D), 0.01)
             framed_wall(0, 0, t + 0.045, w + 0.06, d + 0.06, 0.36, '#F7EBD3')
             for u in (-0.27, 0.27):
@@ -334,25 +340,25 @@ def housing(level):
         chimney(0.22, 0.16, t + 0.1, 0.55, 0.14)
         planter('l', d / 2, w * 0.24, 0.17, 0.24, '#F2708A')
         planter('r', w / 2, 0.0, 0.17, 0.26, '#FFD34E')
-        if level >= 3:
+        if full:
             moved(lambda: (framed_wall(0, 0, 0, 0.5, 0.5, 0.36, '#F7EBD3'), window('r', 0.25, 0, 0.1, 0.18, 0.16), roof(0, 0, 0.36, 0.5, 0.5, 0.34, colors, 'y', 0.09, 4)), w / 2 + 0.1, 0.22, 0.05)
 
     moved(cottage, -0.28, 0.35, z)
-    for i in range(5 if level < 2 else 11):
+    for i in range(11 if full else 5):
         x = -0.95 + i * 0.19
         if abs(x + 0.45) > 0.14:
-            box(x, -0.97, z, 0.05, 0.035, 0.2, mat('#FFF8EA'), 0.006)
-    if level >= 2:
+            tag([box(x, -0.97, z, 0.05, 0.035, 0.2, mat('#FFF8EA'), 0.006)], 'fence')
+    if full:
         for zz in (0.06, 0.13):
-            box(-0.78, -0.965, z + zz, 0.38, 0.02, 0.03, mat('#FFF8EA'), 0.004)
-            box(0.35, -0.965, z + zz, 1.24, 0.02, 0.03, mat('#FFF8EA'), 0.004)
+            tag([box(-0.78, -0.965, z + zz, 0.38, 0.02, 0.03, mat('#FFF8EA'), 0.004)], 'fence')
+            tag([box(0.35, -0.965, z + zz, 1.24, 0.02, 0.03, mat('#FFF8EA'), 0.004)], 'fence')
         rnd = random.Random(2)
-        for _ in range(8 + 5 * level):
+        for _ in range(33):
             x, y = rnd.uniform(0.0, 0.9), rnd.uniform(-0.85, -0.5)
-            cyl(x, y, z, 0.008, 0.07, mat('#5FA84F'), sides=4)
-            ball(x, y, z + 0.09, 0.036, mat(rnd.choice(('#FF7FA5', '#FFD34E', '#FFFFFF', '#B78BF0')), 0.8), detail=1)
-    tree(0.75, -0.1 if level < 3 else -0.25, z, 1.1)
-    if level >= 5:
+            stem = cyl(x, y, z, 0.008, 0.07, mat('#5FA84F'), sides=4)
+            tag([stem, ball(x, y, z + 0.09, 0.036, mat(rnd.choice(('#FF7FA5', '#FFD34E', '#FFFFFF', '#B78BF0')), 0.8), detail=1)], 'plant')
+    tree(0.75, -0.25 if full else -0.1, z, 1.1)
+    if full:
         tree(0.85, 0.75, z, 1.0)
         cyl(-0.85, -0.55, z, 0.13, 0.14, mat(STONE), sides=10, smooth=False)
         for s in (-1, 1):
@@ -373,6 +379,7 @@ def cart(x, y, z):
     moved(draw, x, y, z)
 
 
+@tagged('animal')
 def horse(x, y, z, color='#8A5636', yaw=0.0):
     def draw():
         coat, mane = mat(color, 0.9), mat('#3D2A20', 0.95)
@@ -390,10 +397,10 @@ def horse(x, y, z, color='#8A5636', yaw=0.0):
     moved(draw, x, y, z, yaw)
 
 
-def transport(level):
+def transport(full):
     """Ahır: ulaşım."""
     z = yard(2.1, 2.1, '#D2B684', '#B59863')
-    bays = [2, 2, 3, 3, 3][level - 1]
+    bays = 3 if full else 2
     w, d = 0.42 * bays + 0.12, 0.66
 
     def stable():
@@ -408,18 +415,18 @@ def transport(level):
         box(0, -d / 2 + 0.02, 0.44, w + 0.02, 0.075, 0.07, mat(WOOD_D), 0.008)
         for i in range(bays):
             x = -w / 2 + 0.03 + (i + 0.5) * (w - 0.06) / bays
-            if i != 1 or level > 2:
+            if i != 1 or full:
                 horse(x, 0.02, 0, ('#8A5636', '#D9C3A2', '#5B4334')[i], -90)
                 box(x, -d / 2 + 0.04, 0.12, 0.34, 0.035, 0.07, mat(WOOD_L), 0.006)
         t = 0.51
-        if level >= 4:
+        if full:
             framed_wall(0, 0, t, w, d, 0.32, PLASTER)
             for i in range(bays):
                 window('l', d / 2, -w / 2 + 0.24 + i * 0.42, t + 0.07, 0.17, 0.16)
             window('r', w / 2, 0.0, t + 0.07, 0.17, 0.16)
             t += 0.32
-        roof(0, 0, t, w, d, 0.42, THATCH if level < 3 else BROWN, 'x', 0.15)
-        if level >= 5:
+        roof(0, 0, t, w, d, 0.42, BROWN if full else THATCH, 'x', 0.15)
+        if full:
             moved(lambda: (framed_wall(0, 0, 0, 0.32, 0.32, 0.42, PLASTER, braces=False), cone_roof(0, 0, 0.42, 0.24, 0.36, BROWN, 4)), 0.1, 0, t + 0.3)
             bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.1, depth=0.03, location=(0.1, -0.17, t + 0.52), rotation=(math.radians(90), 0, 0))
             bpy.context.object.data.materials.append(mat(CREAM))
@@ -430,12 +437,12 @@ def transport(level):
     cart(-0.35, -0.52, z)
     hay(0.7, -0.2, z)
     hay(0.88, -0.02, z, 0.9)
-    if level >= 2:
+    if full:
         hay(0.78, -0.12, z + 0.24, 0.85)
         horse(0.42, -0.52, z, '#D9C3A2')
         box(0.75, -0.75, z, 0.34, 0.16, 0.11, mat(WOOD), 0.01)
         box(0.75, -0.75, z + 0.1, 0.28, 0.1, 0.012, mat('#4FB3D4'), 0)
-    if level >= 4:
+    if full:
         moved(lambda: (box(0, 0, 0.14, 0.44, 0.28, 0.26, mat('#A8342B'), 0.04), box(0, 0, 0.4, 0.5, 0.34, 0.035, mat(GOLD, 0.5, 0.2), 0.015), front_window('l', 0, 0.22, 0.16, 0.11, 0.14, GOLD, False),
                        [wheel(px, s * 0.17, 0.11, 0.1) for px in (-0.15, 0.15) for s in (-1, 1)]), 0.72, 0.52, z)
     lantern(-0.95, -0.95, z)
@@ -455,11 +462,11 @@ def gear(x, y, z, r, rot, color):
     apply(before, Matrix.Translation((x, y, z)) @ Euler(rot).to_matrix().to_4x4())
 
 
-def education(level):
+def education(full):
     """Atölye: eğitim ve kişisel gelişim."""
     z = yard(2.1, 2.1, '#CFC3AE', '#AFA28A')
     paving(1.8, 1.8, z, '#BCB09A', 18)
-    w, d = (0.95, 0.85) if level < 3 else (1.05, 0.9)
+    w, d = (1.05, 0.9) if full else (0.95, 0.85)
 
     def shop():
         stone_block(0, 0, 0, w, d, 0.5, 12, '#B7A895', 8)
@@ -467,7 +474,7 @@ def education(level):
         window('l', d / 2, w * 0.27, 0.16, 0.18, 0.2)
         window('r', w / 2, 0.0, 0.16, 0.3, 0.2)
         t = 0.5
-        if level >= 3:
+        if full:
             box(0, 0, t, w + 0.1, d + 0.1, 0.045, mat(WOOD_D), 0.01)
             framed_wall(0, 0, t + 0.045, w + 0.06, d + 0.06, 0.36, '#E9DFC9')
             for u in (-0.28, 0.28):
@@ -479,14 +486,14 @@ def education(level):
         gear(w / 2 + 0.07, 0, t + 0.17, 0.12, (math.radians(90), 0, math.radians(90)), GOLD)
 
     moved(shop, -0.33, 0.35, z)
-    if level >= 2:
+    if full:
         # Gözlem kulesi
-        th = [0, 0.75, 0.95, 1.25, 1.5][level - 1]
-        round_tower(0.55, 0.62, z, 0.3, th, PURPLE, 0 if level >= 4 else 0.5, seed=3)
-        if level >= 4:
-            ball(0.55, 0.62, z + th + 0.13, 0.36, mat('#5A7FA8', 0.5, 0.2), (1, 1, 0.9), 3)
-            beam((0.55, 0.52, z + th + 0.3), (0.93, 0.9, z + th + 0.62), 0.13, mat(GOLD, 0.5, 0.2))
-            beam((0.86, 0.83, z + th + 0.56), (1.0, 0.97, z + th + 0.68), 0.17, mat('#C98A1B', 0.5, 0.2))
+        top = z + 1.5
+        round_tower(0.55, 0.62, z, 0.3, 1.5, PURPLE, 0, seed=3)
+        ball(0.55, 0.62, top + 0.13, 0.36, mat('#5A7FA8', 0.5, 0.2), (1, 1, 0.9), 3)
+        telescope = [beam((0.55, 0.52, top + 0.3), (0.93, 0.9, top + 0.62), 0.13, mat(GOLD, 0.5, 0.2)),
+                     beam((0.86, 0.83, top + 0.56), (1.0, 0.97, top + 0.68), 0.17, mat('#C98A1B', 0.5, 0.2))]
+        tag(telescope, 'telescope')
     # Çalışma masası, kitaplar, örs
     box(0.05, -0.68, z + 0.17, 0.5, 0.24, 0.03, mat(WOOD_L), 0.006)
     for px in (-0.16, 0.26):
@@ -496,33 +503,36 @@ def education(level):
     ball(0.2, -0.67, z + 0.27, 0.06, mat('#4C7FAD'), detail=2)
     cyl(0.62, -0.62, z, 0.09, 0.14, mat(WOOD), sides=10)
     box(0.62, -0.62, z + 0.14, 0.2, 0.09, 0.07, mat('#5C6168', 0.6, 0.2), 0.012)
-    if level >= 3:
+    if full:
         crate_of(-0.7, -0.62, z, '#C9A46A')
-    if level >= 5:
+    if full:
         gear(0.95, -0.2, z + 0.16, 0.14, (math.radians(90), 0.2, math.radians(60)), '#B87333')
         bush(-0.92, 0.0, z, 1.0, '#B78BF0')
     lantern(-0.95, -0.95, z)
     flagpole(0.95, 0.98, z, 0.9)
 
 
-def entertainment(level):
+def entertainment(full):
     """Eğlence evi: çizgili çadır tiyatro."""
     z = yard(2.1, 2.1, '#DDBF9C', '#BF9F78')
-    r = [0.5, 0.58, 0.64, 0.7, 0.74][level - 1]
+    r = 0.74 if full else 0.5
     cx, cy = -0.12, 0.22
-    h = 0.4 + 0.05 * level
+    h = 0.65 if full else 0.45
     n = 16
     A, B = mat('#C73E54', 0.9), mat(CREAM, 0.9)
+    panels, fringe = [], []
     for i in range(n):
         a0, a1 = i * math.tau / n, (i + 1) * math.tau / n
         m = (A, B)[i % 2]
         c0, s0, c1, s1 = math.cos(a0), math.sin(a0), math.cos(a1), math.sin(a1)
         prof = [(r, 0), (r * 1.02, h), (r * 0.55, h + r * 0.42), (r * 0.12, h + r * 0.98), (0.02, h + r * 1.12)]
         for (r0, z0), (r1, z1) in zip(prof, prof[1:]):
-            mesh([(cx + r0 * c0, cy + r0 * s0, z + z0), (cx + r0 * c1, cy + r0 * s1, z + z0), (cx + r1 * c1, cy + r1 * s1, z + z1), (cx + r1 * c0, cy + r1 * s0, z + z1)], [(0, 1, 2, 3)], m)
+            panels.append(mesh([(cx + r0 * c0, cy + r0 * s0, z + z0), (cx + r0 * c1, cy + r0 * s1, z + z0), (cx + r1 * c1, cy + r1 * s1, z + z1), (cx + r1 * c0, cy + r1 * s0, z + z1)], [(0, 1, 2, 3)], m))
         # Saçak
         k = 1.09
-        mesh([(cx + r * 1.02 * c0, cy + r * 1.02 * s0, z + h + 0.01), (cx + r * 1.02 * c1, cy + r * 1.02 * s1, z + h + 0.01), (cx + r * k * c1, cy + r * k * s1, z + h - 0.07), (cx + r * k * (c0 + c1) / 2, cy + r * k * (s0 + s1) / 2, z + h - 0.15), (cx + r * k * c0, cy + r * k * s0, z + h - 0.07)], [(0, 1, 2, 3, 4), (4, 3, 2, 1, 0)], mat(GOLD, 0.6, 0.1) if i % 2 else A)
+        fringe.append(mesh([(cx + r * 1.02 * c0, cy + r * 1.02 * s0, z + h + 0.01), (cx + r * 1.02 * c1, cy + r * 1.02 * s1, z + h + 0.01), (cx + r * k * c1, cy + r * k * s1, z + h - 0.07), (cx + r * k * (c0 + c1) / 2, cy + r * k * (s0 + s1) / 2, z + h - 0.15), (cx + r * k * c0, cy + r * k * s0, z + h - 0.07)], [(0, 1, 2, 3, 4), (4, 3, 2, 1, 0)], mat(GOLD, 0.6, 0.1) if i % 2 else A))
+    tag(panels, 'tent')
+    tag(fringe, 'cloth')
     ball(cx, cy, z + h + r * 1.15, 0.05, mat(GOLD, 0.35, 0.3), detail=2)
     # Giriş perdesi, ekrana bakar
     a = -math.pi / 4
@@ -535,9 +545,10 @@ def entertainment(level):
             box(s * 0.21, -0.02, 0, 0.055, 0.07, 0.42, mat(GOLD, 0.5, 0.2), 0.008)
         box(0, -0.02, 0.38, 0.52, 0.08, 0.07, mat(GOLD, 0.5, 0.2), 0.01)
     moved(entrance, cx + dx * (r + 0.02), cy + dy * (r + 0.02), z, 45)
-    # Sahne
-    sw = 0.62 + 0.06 * level
-    if level >= 2:
+    if full:
+        # Sahne
+        sw = 0.92
+
         def stage():
             box(0, 0, 0, sw, 0.36, 0.1, mat(WOOD), 0.01)
             box(0, 0, 0.1, sw - 0.04, 0.32, 0.015, mat(WOOD_L), 0.004)
@@ -548,22 +559,22 @@ def entertainment(level):
                 ball(s * 0.11, 0.05, 0.27, 0.085, mat(c, 0.6), (0.85, 0.35, 1.1), 2)
                 cyl(s * 0.11, 0.06, 0.1, 0.012, 0.12, mat(WOOD_D), sides=5)
         moved(stage, 0.66, -0.66, z, 45)
-    spots = [(-0.92, -0.35), (0.35, 0.95), (0.95, 0.15), (-0.35, -0.92)][: 1 + level // 1 if level < 4 else 4]
+    spots = [(-0.92, -0.35), (0.35, 0.95), (0.95, 0.15), (-0.35, -0.92)][: 4 if full else 2]
     for x, y in spots:
         cyl(x, y, z, 0.018, 0.6, mat(WOOD_D), sides=6)
         mesh([(x, y, z + 0.6), (x + 0.16, y + 0.16, z + 0.53), (x, y, z + 0.44)], [(0, 1, 2), (2, 1, 0)], mat(GOLD if (x + y) > 0 else '#C73E54', 0.9))
-    if level >= 3:
+    if full:
         # Fener ipi
         for (x0, y0), (x1, y1) in zip(spots, spots[1:2] + spots[2:3]):
             for i in range(1, 7):
                 t = i / 7
                 ball(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z + 0.58 - 0.5 * t * (1 - t), 0.03, lamp_mat(), detail=1)
-    if level >= 4:
+    if full:
         for px, py in ((-0.85, 0.85), (0.75, 0.75)):
             cyl(px, py, z, 0.18, 0.34, mat('#C73E54'), sides=10, smooth=False)
             cone_roof(px, py, z + 0.34, 0.22, 0.34, ('#C73E54', CREAM), 10)
-    if level >= 5:
-        torus(cx, cy, z + h + 0.02, r * 1.05, 0.03, mat(GOLD, 0.5, 0.2))
+    if full:
+        tag([torus(cx, cy, z + h + 0.02, r * 1.05, 0.03, mat(GOLD, 0.5, 0.2))], 'ring')
         ball(cx, cy, z + h + r * 1.32, 0.09, mat(GOLD, 0.4, 0.3), detail=2)
     lantern(-0.95, -0.95, z)
     flagpole(0.97, 0.97, z, 0.9)
@@ -629,6 +640,6 @@ def farm(level):
     lantern(-1.12, -1.12, z)
 
 
-BUILDINGS = {'castle': castle, 'bank': bank, 'treasury': treasury, 'investment': lair, 'farm': farm, 'market': market,
-             'restaurant': restaurant, 'housing': housing, 'transport': transport, 'education': education,
-             'entertainment': entertainment}
+GROWING = {'castle': castle, 'bank': bank, 'treasury': treasury, 'investment': lair, 'farm': farm}
+SPENDING = {'market': market, 'restaurant': restaurant, 'housing': housing, 'transport': transport,
+            'education': education, 'entertainment': entertainment}

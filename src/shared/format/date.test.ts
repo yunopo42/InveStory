@@ -1,4 +1,4 @@
-import { dayBefore, formatDate, parseDate, today } from './date';
+import { dayBefore, formatDate, formatPeriod, parseDate, today } from './date';
 
 test('bugünü yerel saate göre verir', () => {
   expect(today(new Date(2026, 0, 5, 0, 30))).toBe('2026-01-05');
@@ -29,4 +29,10 @@ test('bir önceki günü ay ve yıl başında da bulur', () => {
   expect(dayBefore('2026-12-25')).toBe('2026-12-24');
   expect(dayBefore('2024-03-01')).toBe('2024-02-29');
   expect(dayBefore('2026-01-01')).toBe('2025-12-31');
+});
+
+test('dönemi ay adıyla ya da gün aralığıyla yazar', () => {
+  expect(formatPeriod('2026-12', 1)).toBe('Aralık 2026');
+  expect(formatPeriod('2026-12', 15)).toBe('15 Aralık – 14 Ocak');
+  expect(formatPeriod('2027-01', 31)).toBe('31 Ocak – 27 Şubat');
 });

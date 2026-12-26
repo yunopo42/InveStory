@@ -1,8 +1,8 @@
-import { isInMonth } from '@/engine';
+import { isInPeriod } from '@/engine';
 import type {
   DateString,
   Kurus,
-  MonthString,
+  PeriodKey,
   Transaction,
   TransactionCategory,
   Transfer,
@@ -17,11 +17,12 @@ export interface LedgerDay {
   items: LedgerItem[];
 }
 
-/** Ayın işlemleri, en yeni gün üstte. Aynı günde son eklenen üstte durur. */
-export function monthLedger(
+/** Dönemin işlemleri, en yeni gün üstte. Aynı günde son eklenen üstte durur. */
+export function periodLedger(
   transactions: readonly Transaction[],
   transfers: readonly Transfer[],
-  month: MonthString
+  period: PeriodKey,
+  startDay: number
 ): LedgerDay[] {
   const items: LedgerItem[] = [
     ...transfers.map((transfer): LedgerItem => ({
@@ -36,7 +37,7 @@ export function monthLedger(
       date: transaction.date,
       transaction,
     })),
-  ].filter((item) => isInMonth(item.date, month));
+  ].filter((item) => isInPeriod(item.date, period, startDay));
 
   const days = new Map<DateString, LedgerItem[]>();
   for (const item of items.reverse()) {
@@ -50,19 +51,20 @@ export function monthLedger(
 export interface CategorySpending {
   category: TransactionCategory;
   spentKurus: Kurus;
-  /** Ayın bütün giderindeki payı, 0-100. */
+  /** Dönemin bütün giderindeki payı, 0-100. */
   percent: number;
 }
 
-/** Ayın harcaması olan kategorileri, çoktan aza. */
+/** Dönemin harcaması olan kategorileri, çoktan aza. */
 export function spendingByCategory(
   transactions: readonly Transaction[],
-  month: MonthString
+  period: PeriodKey,
+  startDay: number
 ): CategorySpending[] {
   const totals = new Map<TransactionCategory, Kurus>();
   let all = 0;
   for (const { type, category, amountKurus, date } of transactions) {
-    if (type !== 'expense' || !isInMonth(date, month)) continue;
+    if (type !== 'expense' || !isInPeriod(date, period, startDay)) continue;
     totals.set(category, (totals.get(category) ?? 0) + amountKurus);
     all += amountKurus;
   }

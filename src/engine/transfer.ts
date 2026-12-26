@@ -1,12 +1,12 @@
-import type { Budget, Kurus, MonthString, Transaction, TransactionCategory } from '@/shared/types';
+import type { Budget, Kurus, PeriodKey, Transaction, TransactionCategory } from '@/shared/types';
 
-import { spendingSummary } from './spending';
+import { budgetFor, spendingSummary, withBudget } from './spending';
 
 export interface SavingsTransfer {
   from: TransactionCategory;
   to: TransactionCategory | 'investment';
   amountKurus: Kurus;
-  month: MonthString;
+  period: PeriodKey;
 }
 
 /**
@@ -18,26 +18,26 @@ export interface SavingsTransfer {
 export function transferSavings(
   budgets: readonly Budget[],
   transactions: readonly Transaction[],
-  { from, to, amountKurus, month }: SavingsTransfer
+  { from, to, amountKurus, period }: SavingsTransfer,
+  startDay: number
 ): Budget[] {
   if (!Number.isSafeInteger(amountKurus) || amountKurus <= 0) {
     throw new RangeError('Aktarılan tutar pozitif bir tam sayı olmalı.');
   }
-  if (amountKurus > spendingSummary(from, transactions, budgets, month).savedKurus) {
+  if (amountKurus > spendingSummary(from, transactions, budgets, period, startDay).savedKurus) {
     throw new RangeError('Aktarılan tutar kategorinin tasarrufundan fazla olamaz.');
   }
   if (
     to !== 'investment' &&
-    spendingSummary(to, transactions, budgets, month).overBudgetKurus === 0
+    spendingSummary(to, transactions, budgets, period, startDay).overBudgetKurus === 0
   ) {
     throw new RangeError('Tasarruf yalnızca bütçesini aşmış bir kategoriye aktarılabilir.');
   }
 
-  const giver = budgets.find((item) => item.category === from && item.month === month);
-  const receiver = budgets.find((item) => item.category === to && item.month === month);
-  return budgets.map((item) => {
-    if (item === giver) return { ...item, limitKurus: item.limitKurus - amountKurus };
-    if (item === receiver) return { ...item, limitKurus: item.limitKurus + amountKurus };
-    return item;
-  });
+  const change = (list: readonly Budget[], category: TransactionCategory, by: Kurus): Budget[] => {
+    const current = budgetFor(category, list, period);
+    return current ? withBudget(list, category, period, current.limitKurus + by) : [...list];
+  };
+  const given = change(budgets, from, -amountKurus);
+  return to === 'investment' ? given : change(given, to, amountKurus);
 }

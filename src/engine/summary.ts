@@ -1,50 +1,31 @@
-import type { Contribution, Goal, Kurus, MonthString, Transaction } from '@/shared/types';
+import type { Contribution, Goal, Kurus, PeriodKey, Transaction } from '@/shared/types';
 
 import { accountBalances, type AccountRecords } from './accounts';
-import { AVERAGE_EXPENSE_MONTHS } from './constants';
 import { goalSaved } from './goals';
-import { isInMonth } from './month';
+import { isInPeriod } from './period';
 
-export interface MonthlyFlow {
+export interface PeriodFlow {
   incomeKurus: Kurus;
   /** Yatırım alımı, transfer ve hedefe ayrılan para dahil değildir. */
   expenseKurus: Kurus;
 }
 
-export function monthlyFlow(transactions: readonly Transaction[], month: MonthString): MonthlyFlow {
+export function periodFlow(
+  transactions: readonly Transaction[],
+  period: PeriodKey,
+  startDay: number
+): PeriodFlow {
   let incomeKurus = 0;
   let expenseKurus = 0;
   for (const item of transactions) {
-    if (!isInMonth(item.date, month)) continue;
+    if (!isInPeriod(item.date, period, startDay)) continue;
     if (item.type === 'income') incomeKurus += item.amountKurus;
     else expenseKurus += item.amountKurus;
   }
   return { incomeKurus, expenseKurus };
 }
 
-/** Kaydı olan aylar, eskiden yeniye. */
-export function recordedMonths(transactions: readonly Transaction[]): MonthString[] {
-  return [...new Set(transactions.map((item) => item.date.slice(0, 7)))].sort();
-}
-
-/**
- * Son tamamlanmış ayların ortalama gideri. Tamamlanmış ayda gider yoksa bu ayın gideri.
- * Hiç gider yoksa 0.
- */
-export function averageMonthlyExpense(
-  transactions: readonly Transaction[],
-  month: MonthString
-): Kurus {
-  const completed = recordedMonths(transactions)
-    .filter((item) => item < month)
-    .map((item) => monthlyFlow(transactions, item).expenseKurus)
-    .filter((expense) => expense > 0)
-    .slice(-AVERAGE_EXPENSE_MONTHS);
-  if (completed.length === 0) return monthlyFlow(transactions, month).expenseKurus;
-  return Math.round(completed.reduce((sum, item) => sum + item, 0) / completed.length);
-}
-
-export interface MoneySummary extends MonthlyFlow {
+export interface MoneySummary extends PeriodFlow {
   /** Bütün hesapların toplamı. */
   cashKurus: Kurus;
   /** Hedeflere ayrılmış toplam para. Hesaplarda durur. */
@@ -61,7 +42,8 @@ export interface MoneySummary extends MonthlyFlow {
 
 export function moneySummary(
   records: AccountRecords & { goals: readonly Goal[]; contributions: readonly Contribution[] },
-  month: MonthString
+  period: PeriodKey,
+  startDay: number
 ): MoneySummary {
   const total = (amounts: readonly Kurus[]) => amounts.reduce((sum, item) => sum + item, 0);
   const cashKurus = total(accountBalances(records).map((item) => item.balanceKurus));
@@ -70,7 +52,7 @@ export function moneySummary(
   const investedKurus = total(records.investments.map((item) => item.costKurus));
   const investmentValueKurus = total(records.investments.map((item) => item.currentValueKurus));
   return {
-    ...monthlyFlow(records.transactions, month),
+    ...periodFlow(records.transactions, period, startDay),
     cashKurus,
     allocatedKurus,
     freeKurus: cashKurus - allocatedKurus,

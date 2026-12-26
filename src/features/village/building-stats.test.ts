@@ -15,7 +15,6 @@ import type { BuildingType, DragonMood } from '@/shared/types';
 import { buildingStats } from './building-stats';
 import { dragonText } from './dragon-text';
 
-const month = '2026-12';
 const records = {
   accounts: mockAccounts,
   transactions: mockTransactions,
@@ -24,20 +23,23 @@ const records = {
   investments: mockInvestments,
   goals: mockGoals,
   contributions: mockContributions,
+  targets: [{ id: 't', building: 'investment' as const, targetKurus: 5000000, fromKurus: 0, since: '2026-12-01' }],
 };
 const input = {
   records,
   balances: accountBalances(records),
-  summary: moneySummary(records, month),
-  month,
+  summary: moneySummary(records, '2026-12', 1),
+  period: '2026-12',
+  startDay: 1,
+  today: '2026-12-25',
 };
 const stats = (type: BuildingType) =>
   Object.fromEntries(buildingStats(type, input).map(({ label, value }) => [label, value]));
 
-test('kale ay toplamlarını gösterir', () => {
+test('kale dönem toplamlarını gösterir', () => {
   expect(stats('castle')).toMatchObject({
-    'Bu ay gelir': formatTl(4500000),
-    'Bu ay gider': formatTl(217775),
+    'Bu dönem gelir': formatTl(4500000),
+    'Bu dönem gider': formatTl(217775),
   });
 });
 
@@ -52,11 +54,12 @@ test('mağara yatırılan para ile girilen değeri ayrı gösterir', () => {
     'Yatırılan para': formatTl(1700000),
     'Girdiğin bugünkü değer': formatTl(1822500),
     'Satılmamış kâr / zarar': formatTl(122500),
+    Hedef: formatTl(5000000),
   });
 });
 
 test('harcama binası kendi kategorisini gösterir', () => {
-  expect(stats('market')).toMatchObject({ 'Bu ay market': formatTl(84550), Bütçe: formatTl(600000) });
+  expect(stats('market')).toMatchObject({ 'Bu dönem market': formatTl(84550), Bütçe: formatTl(600000) });
 });
 
 test('her binanın kartında sayı ve ad vardır', () => {

@@ -16,7 +16,7 @@ const names = (file: string) => read(file).map(({ name }) => name);
 test('bütün modeller okunur ve köşeleri dosyanın içinde kalır', () => {
   const files = readdirSync(folder).filter((name) => name.endsWith('.glb'));
 
-  expect(files).toHaveLength(80);
+  expect(files).toHaveLength(86);
   for (const file of files) {
     for (const { positions, colors, indices } of read(file)) {
       expect(colors).toHaveLength(positions.length);
@@ -42,9 +42,13 @@ test('modeller sahnenin beklediği parçaları taşır', () => {
   );
   // Bacalı evler dumanın çıkacağı noktayı da taşır.
   for (const type of ['restaurant', 'housing', 'education']) expect(names(`${type}_lv5.glb`)).toContain('smoke');
-  // Bütçe durumunu gösteren bayrak, harcama binalarının her seviyesinde vardır.
+  // Hurdaya dönen evin ocağı söner.
+  for (const type of ['restaurant', 'housing', 'education']) expect(names(`${type}_lv1.glb`)).not.toContain('smoke');
+  // Bütçe durumunu gösteren bayrak, harcama binalarının her hâlinde vardır.
   for (const type of ['market', 'restaurant', 'housing', 'transport', 'education', 'entertainment']) {
-    for (const level of [1, 2, 3, 4, 5]) expect(names(`${type}_lv${level}.glb`)).toContain('flag');
+    for (const form of ['new', 'lv1', 'lv2', 'lv3', 'lv4', 'lv5']) {
+      expect(names(`${type}_${form}.glb`)).toContain('flag');
+    }
   }
 });
 

@@ -1,14 +1,14 @@
 import {
   accountBalances,
-  averageMonthlyExpense,
   DEFAULT_ACCOUNT_ID,
   goalProgress,
   isAccountInUse,
   moneySummary,
+  neededPerPeriod,
   spendingSummary,
   transferSavings,
+  withBudget,
 } from '@/engine';
-import { addMonths } from '@/engine/month';
 import {
   mockAccounts,
   mockContributions,
@@ -69,7 +69,7 @@ describe('hesaplar', () => {
 
 describe('para özeti', () => {
   test('nakit, ayrılan para, yatırım ve net varlık', () => {
-    expect(moneySummary(records, MONTH)).toEqual({
+    expect(moneySummary(records, MONTH, 1)).toEqual({
       incomeKurus: 4_500_000,
       expenseKurus: 217_775,
       cashKurus: 5_332_225,
@@ -83,84 +83,76 @@ describe('para özeti', () => {
   });
 
   test('silinen hedefe ayrılan para serbest kalır', () => {
-    expect(moneySummary({ ...records, goals: [] }, MONTH)).toMatchObject({
+    expect(moneySummary({ ...records, goals: [] }, MONTH, 1)).toMatchObject({
       allocatedKurus: 0,
       freeKurus: 5_332_225,
     });
   });
 
   test('transfer gelir, gider ya da net varlık değiştirmez', () => {
-    expect(moneySummary({ ...records, transfers: [] }, MONTH)).toEqual(moneySummary(records, MONTH));
+    expect(moneySummary({ ...records, transfers: [] }, MONTH, 1)).toEqual(moneySummary(records, MONTH, 1));
   });
 
   test('değer artışı nakit değildir, net varlığı artırır', () => {
-    const before = moneySummary(records, MONTH);
+    const before = moneySummary(records, MONTH, 1);
     const after = moneySummary(
       { ...records, investments: mockInvestments.map((item) => ({ ...item, currentValueKurus: 2_000_000 })) },
-      MONTH
+      MONTH,
+      1
     );
     expect(after.cashKurus).toBe(before.cashKurus);
     expect(after.incomeKurus).toBe(before.incomeKurus);
     expect(after.netWorthKurus - before.netWorthKurus).toBe(4_000_000 - 1_822_500);
   });
-
-  test('ortalama gider son üç tamamlanmış aydan gelir', () => {
-    const months = ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12'];
-    const list = months.map((month, index) => ({
-      ...transactions[0],
-      id: month,
-      amountKurus: (index + 1) * 100,
-      date: `${month}-05`,
-    }));
-    expect(averageMonthlyExpense(list, MONTH)).toBe(300);
-    expect(averageMonthlyExpense(list.slice(4), MONTH)).toBe(500);
-    expect(averageMonthlyExpense([], MONTH)).toBe(0);
-  });
-});
-
-test('ay toplama yıl sınırını geçer', () => {
-  expect(addMonths('2026-12', 1)).toBe('2027-01');
-  expect(addMonths('2027-01', -1)).toBe('2026-12');
-  expect(addMonths('2026-03', -14)).toBe('2025-01');
 });
 
 describe('hedef', () => {
   const [trip] = mockGoals;
 
-  test('ilerleme, inşaat aşaması ve aylık pay', () => {
-    expect(goalProgress(trip, mockContributions, '2026-12-25')).toEqual({
+  test('ilerleme ve inşaat aşaması', () => {
+    expect(goalProgress(trip, mockContributions)).toEqual({
       savedKurus: 900_000,
       remainingKurus: 2_100_000,
       percent: 30,
       stage: 1,
       done: false,
-      monthlyKurus: 262_500,
     });
   });
 
   test('bir kuruş eksikken tamamlanmış görünmez', () => {
     const saved = (amountKurus: number) =>
-      goalProgress(trip, [{ ...mockContributions[0], amountKurus }], '2026-12-25');
+      goalProgress(trip, [{ ...mockContributions[0], amountKurus }]);
     expect(saved(2_999_999)).toMatchObject({ percent: 99, stage: 3, done: false });
-    expect(saved(3_500_000)).toMatchObject({ percent: 100, stage: 4, done: true, monthlyKurus: null });
+    expect(saved(3_500_000)).toMatchObject({ percent: 100, stage: 4, done: true });
   });
 
-  test('tarihi geçmiş ya da tarihsiz hedefte aylık pay yoktur', () => {
-    expect(goalProgress(trip, [], '2027-07-02').monthlyKurus).toBeNull();
-    expect(goalProgress(mockGoals[1], [], '2026-12-25').monthlyKurus).toBeNull();
+  test('dönemlik pay, içinde bulunulan dönemi de sayar', () => {
+    const needed = (today: string, startDay: number) =>
+      neededPerPeriod(trip, goalProgress(trip, mockContributions), today, startDay);
+    // Aralık-Temmuz: 8 dönem. Dönem 15'inde başlıyorsa 1 Temmuz, 15 Haziran dönemindedir: 7 dönem.
+    expect(needed('2026-12-25', 1)).toBe(262_500);
+    expect(needed('2026-12-25', 15)).toBe(300_000);
+  });
+
+  test('tarihsiz, tarihi geçmiş ya da dolmuş hedefte dönemlik pay yoktur', () => {
+    const [saved] = mockContributions;
+    const full = goalProgress(trip, [{ ...saved, amountKurus: 3_000_000 }]);
+    expect(neededPerPeriod(trip, goalProgress(trip, []), '2027-07-02', 1)).toBeNull();
+    expect(neededPerPeriod(mockGoals[1], goalProgress(mockGoals[1], []), '2026-12-25', 1)).toBeNull();
+    expect(neededPerPeriod(trip, full, '2026-12-25', 1)).toBeNull();
   });
 });
 
 describe('harcama özeti', () => {
   test('tasarrufu ve aşımı hesaplar', () => {
-    expect(spendingSummary('market', transactions, budgets, MONTH)).toEqual({
+    expect(spendingSummary('market', transactions, budgets, MONTH, 1)).toEqual({
       spentKurus: 300_000,
       budgetKurus: 400_000,
       savedKurus: 100_000,
       overBudgetKurus: 0,
       status: 'on-track',
     });
-    expect(spendingSummary('restaurant', transactions, budgets, MONTH)).toMatchObject({
+    expect(spendingSummary('restaurant', transactions, budgets, MONTH, 1)).toMatchObject({
       savedKurus: 0,
       overBudgetKurus: 100_000,
       status: 'over-limit',
@@ -168,7 +160,7 @@ describe('harcama özeti', () => {
   });
 
   test('bütçe yoksa tasarruf ve aşım yoktur', () => {
-    expect(spendingSummary('market', transactions, [], MONTH)).toMatchObject({
+    expect(spendingSummary('market', transactions, [], MONTH, 1)).toMatchObject({
       budgetKurus: null,
       savedKurus: 0,
       overBudgetKurus: 0,
@@ -177,31 +169,72 @@ describe('harcama özeti', () => {
   });
 });
 
+describe('bütçe', () => {
+  const limit = (list: Budget[], period: string) =>
+    spendingSummary('market', [], list, period, 1).budgetKurus;
+
+  test('yenisi konana kadar sonraki dönemlerde sürer, öncesine etki etmez', () => {
+    expect(['2026-10', '2026-11', '2026-12', '2027-05'].map((period) => limit(budgets, period))).toEqual([
+      null,
+      100,
+      400_000,
+      400_000,
+    ]);
+  });
+
+  test('değişiklik yalnızca o dönemden sonrasını etkiler', () => {
+    const changed = withBudget(budgets, 'market', '2027-01', 700);
+    expect([limit(changed, '2026-12'), limit(changed, '2027-01'), limit(changed, '2027-02')]).toEqual([
+      400_000, 700, 700,
+    ]);
+    expect(limit(withBudget(changed, 'market', '2027-01', 400_000), '2027-01')).toBe(400_000);
+    expect(withBudget(changed, 'market', '2027-01', 400_000)).toHaveLength(budgets.length);
+  });
+
+  test('kaldırılan bütçe sonraki dönemlerde de yoktur, geçmişte kalır', () => {
+    const removed = withBudget(budgets, 'market', MONTH, null);
+    expect([limit(removed, '2026-11'), limit(removed, MONTH), limit(removed, '2027-01')]).toEqual([
+      100,
+      null,
+      null,
+    ]);
+    expect(limit(withBudget(removed, 'market', '2027-01', 900), '2027-01')).toBe(900);
+  });
+});
+
 describe('tasarruf aktarma', () => {
   const limits = (list: Budget[]) => list.map((item) => item.limitKurus);
 
   test('verenin bütçesi azalır, alanın sınırı artar, toplam plan değişmez', () => {
     const before = structuredClone(budgets);
-    const result = transferSavings(budgets, transactions, {
+    const result = transferSavings(
+      budgets,
+      transactions,
+      {
       from: 'market',
       to: 'restaurant',
       amountKurus: 100_000,
-      month: MONTH,
-    });
-    expect(limits(result)).toEqual([100, 300_000, 300_000, 100_000]);
-    expect(spendingSummary('restaurant', transactions, result, MONTH).overBudgetKurus).toBe(0);
-    expect(spendingSummary('market', transactions, result, MONTH).savedKurus).toBe(0);
+      period: MONTH },
+      1
+    );
+    expect(limits(result)).toEqual([100, 100_000, 300_000, 300_000]);
+    expect(spendingSummary('restaurant', transactions, result, MONTH, 1).overBudgetKurus).toBe(0);
+    expect(spendingSummary('market', transactions, result, MONTH, 1).savedKurus).toBe(0);
     expect(budgets).toEqual(before);
   });
 
   test('yatırıma aktarınca yalnızca verenin bütçesi azalır', () => {
-    const result = transferSavings(budgets, transactions, {
+    const result = transferSavings(
+      budgets,
+      transactions,
+      {
       from: 'market',
       to: 'investment',
       amountKurus: 40_000,
-      month: MONTH,
-    });
-    expect(limits(result)).toEqual([100, 360_000, 200_000, 100_000]);
+      period: MONTH },
+      1
+    );
+    expect(limits(result)).toEqual([100, 200_000, 100_000, 360_000]);
   });
 
   test.each([
@@ -212,6 +245,6 @@ describe('tasarruf aktarma', () => {
     ['bütçesi olmayan alıcı', { from: 'market', to: 'other', amountKurus: 1 }],
     ['kendine aktarma', { from: 'market', to: 'market', amountKurus: 1 }],
   ] as const)('%s kabul edilmez', (_, transfer) => {
-    expect(() => transferSavings(budgets, transactions, { ...transfer, month: MONTH })).toThrow(RangeError);
+    expect(() => transferSavings(budgets, transactions, { ...transfer, period: MONTH }, 1)).toThrow(RangeError);
   });
 });

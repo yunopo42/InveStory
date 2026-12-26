@@ -90,6 +90,9 @@ test('miktarı olmayan eski döviz, eski altın ve diğer türler değişmez', (
 });
 
 test('fiyat değişince net varlık değişir, bina seviyesi değişmez', () => {
+  const targets = [
+    { id: 't', building: 'investment' as const, targetKurus: 3_000_000, fromKurus: 0, since: TODAY },
+  ];
   const at = (tryPerUnit: number, tryPerGram: number) => {
     const records = {
       accounts: [],
@@ -104,8 +107,8 @@ test('fiyat değişince net varlık değişir, bina seviyesi değişmez', () => 
       contributions: [],
     };
     return {
-      netWorth: moneySummary(records, '2026-12').netWorthKurus,
-      level: calculateVillage({ ...records, previousVillage: null, now: `${TODAY}T12:00:00.000Z` })
+      netWorth: moneySummary(records, '2026-12', 1).netWorthKurus,
+      level: calculateVillage({ ...records, targets, startDay: 1, today: TODAY })
         .buildings.investment.level,
     };
   };
@@ -113,6 +116,7 @@ test('fiyat değişince net varlık değişir, bina seviyesi değişmez', () => 
   expect(at(100, 6000).netWorth - at(10, 6000).netWorth).toBe(900_000);
   expect(at(100, 6000).netWorth - at(100, 1000).netWorth).toBe(1_000_000);
   expect(at(100, 6000).level).toBe(at(10, 1000).level);
+  expect(at(100, 6000).level).toBeGreaterThan(1);
 });
 
 test('kaynağı, fiyatın zamanını ve miktarı yazar', () => {

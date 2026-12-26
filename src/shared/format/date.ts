@@ -1,4 +1,5 @@
-import type { DateString, MonthString } from '@/shared/types';
+import { periodEnd, periodStart } from '@/engine';
+import type { DateString, PeriodKey } from '@/shared/types';
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
@@ -50,10 +51,13 @@ const MONTH_NAMES = [
   'Aralık',
 ];
 
-/** `2026-12` → `Aralık 2026` */
-export function formatMonth(month: MonthString): string {
-  const [year, value] = month.split('-').map(Number);
-  return `${MONTH_NAMES[value - 1]} ${year}`;
+/** Dönemin adı: ayın 1'inde başlıyorsa `Aralık 2026`, yoksa `15 Aralık – 14 Ocak`. */
+export function formatPeriod(period: PeriodKey, startDay: number): string {
+  if (startDay === 1) {
+    const [year, month] = period.split('-').map(Number);
+    return `${MONTH_NAMES[month - 1]} ${year}`;
+  }
+  return `${formatDay(periodStart(period, startDay))} – ${formatDay(periodEnd(period, startDay))}`;
 }
 
 /** `2026-12-05` → `5 Aralık` */

@@ -1,10 +1,14 @@
 import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { dragonFace } from '@/assets/images/places/manifest';
+import { addPeriods, daysBetween, periodStart } from '@/engine';
+import { useFinance } from '@/shared/finance/finance-provider';
+import { formatPeriod } from '@/shared/format/date';
 import { Spacing } from '@/shared/theme/theme';
 import { useTheme } from '@/shared/theme/use-theme';
-import type { Kurus } from '@/shared/types';
+import type { Kurus, PeriodKey } from '@/shared/types';
 import { Card } from '@/shared/ui/card';
 import { CountUp } from '@/shared/ui/count-up';
 import { Icon } from '@/shared/ui/icon';
@@ -17,13 +21,26 @@ interface VillageHeaderProps {
   freeKurus: Kurus;
   /** Ejderhanın sözü. */
   message: string;
+  period: PeriodKey;
+  startDay: number;
   list: boolean;
   /** Harita yoksa düğme de yoktur. */
   onToggle?: () => void;
 }
 
-export function VillageHeader({ villageName, freeKurus, message, list, onToggle }: VillageHeaderProps) {
+export function VillageHeader({
+  villageName,
+  freeKurus,
+  message,
+  period,
+  startDay,
+  list,
+  onToggle,
+}: VillageHeaderProps) {
   const theme = useTheme();
+  const router = useRouter();
+  const { today } = useFinance();
+  const daysLeft = daysBetween(today, periodStart(addPeriods(period, 1), startDay));
 
   return (
     <Card style={styles.card}>
@@ -55,6 +72,22 @@ export function VillageHeader({ villageName, freeKurus, message, list, onToggle 
         </ThemedText>
         {message}
       </ThemedText>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint="Geçmiş dönemleri açar"
+        onPress={() => router.navigate('/history')}
+        style={({ pressed }) => pressed && styles.pressed}>
+        <ThemedView type="background" style={styles.period}>
+          <Icon name="calendar" size={18} themeColor="primary" />
+          <ThemedText type="smallBold" numberOfLines={1} style={styles.periodName}>
+            {formatPeriod(period, startDay)}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {daysLeft === 1 ? 'son gün' : `${daysLeft} gün kaldı`}
+          </ThemedText>
+          <Icon name="next" size={18} themeColor="textSecondary" />
+        </ThemedView>
+      </Pressable>
     </Card>
   );
 }
@@ -93,6 +126,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,
+  },
+  period: {
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.two + Spacing.one,
+    borderRadius: 12,
+  },
+  periodName: {
+    flex: 1,
   },
   pressed: {
     opacity: 0.6,
