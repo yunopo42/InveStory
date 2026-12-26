@@ -115,6 +115,15 @@ def cull(o):
     bm.free()
 
 
+def tone(linear):
+    """Işık miktarını ekrandaki sRGB renge çevirir."""
+    linear = np.clip(linear, 0, None)
+    # Parlak yerler patlamasın: 0,8 üstü yumuşakça sıkışır.
+    knee = 0.8
+    linear = np.where(linear > knee, knee + (1 - knee) * (1 - np.exp(-(linear - knee) / (1 - knee))), linear)
+    return np.where(linear <= 0.0031308, linear * 12.92, 1.055 * np.power(linear, 1 / 2.4) - 0.055)
+
+
 def bake_colors(o, samples):
     """Işıklı rengi köşelere işler; (üçgen köşesi, 3) sRGB dizisi döner."""
     me = o.data
@@ -128,11 +137,7 @@ def bake_colors(o, samples):
     bpy.ops.object.bake(type='COMBINED', target='VERTEX_COLORS')
     out = np.empty(len(me.loops) * 4, np.float32)
     me.color_attributes['baked'].data.foreach_get('color', out)
-    linear = np.clip(out.reshape(-1, 4)[:, :3], 0, None)
-    # Parlak yerler patlamasın: 0,8 üstü yumuşakça sıkışır.
-    knee = 0.8
-    linear = np.where(linear > knee, knee + (1 - knee) * (1 - np.exp(-(linear - knee) / (1 - knee))), linear)
-    return np.where(linear <= 0.0031308, linear * 12.92, 1.055 * np.power(linear, 1 / 2.4) - 0.055)
+    return tone(out.reshape(-1, 4)[:, :3])
 
 
 def smooth_noise(o, colors):

@@ -41,6 +41,7 @@ Her adım çalışan bir uygulama bırakır. İşaretli maddeler kodda vardır v
 - [x] Hedeflerin köyde inşaat olarak yükselmesi
 - [x] Bulutlu harita ve ileride açılacak beş ada
 - [x] Köy canlılığı: martılar, tekneler, değirmen, baca dumanı, bulut gölgeleri
+- [x] Seçilebilen beş hareketli karakter
 - [ ] İlk adanın paradaki karşılığı ve açılması
 - [ ] Bina ve ejderha kostümleri
 

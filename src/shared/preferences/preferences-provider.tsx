@@ -15,6 +15,7 @@ export const defaultPreferences: Preferences = {
   periodStartDay: 1,
   planDone: false,
   seenPeriodStart: null,
+  avatar: null,
 };
 
 const PreferencesContext = createContext<PreferencesValue | null>(null);
