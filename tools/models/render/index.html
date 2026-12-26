@@ -81,12 +81,21 @@
   }
 
   const spans = { castle: 5.6, investment: 5.6, farm: 4.8 };
-  const kinds = ['castle', 'bank', 'treasury', 'investment', 'farm', 'market', 'restaurant', 'housing', 'transport', 'education', 'entertainment'];
+  const growing = ['castle', 'bank', 'treasury', 'investment', 'farm'];
+  const spending = ['market', 'restaurant', 'housing', 'transport', 'education', 'entertainment'];
   const wanted = new URLSearchParams(location.search).get('only')?.split(',');
   const on = (group) => !wanted || wanted.includes(group);
 
+  if (on('places') || on('spending')) {
+    for (const kind of spending) {
+      await shoot(`places/${kind}_new.webp`, [await model(`${kind}_new`)], { span: 3.8 });
+      for (let level = 1; level <= 5; level += 1) {
+        await shoot(`places/${kind}_${level}.webp`, [await model(`${kind}_lv${level}`)], { span: 3.8 });
+      }
+    }
+  }
   if (on('places')) {
-    for (const kind of kinds) {
+    for (const kind of growing) {
       for (let level = 1; level <= 5; level += 1) {
         const items = [await model(`${kind}_lv${level}`)];
         if (kind === 'investment') {

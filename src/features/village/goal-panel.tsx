@@ -17,8 +17,8 @@ import { PlacePanel, StatRows } from './place-panel';
 export function GoalPanel({ goal, onClose }: { goal: Goal; onClose: () => void }) {
   const router = useRouter();
   const openEntry = useOpenEntry();
-  const { records, today } = useFinance();
-  const progress = goalProgress(goal, records?.contributions ?? [], today);
+  const { records } = useFinance();
+  const progress = goalProgress(goal, records?.contributions ?? []);
   const type = goal.structure ?? 'statue';
   const structure = structureNames[type];
 

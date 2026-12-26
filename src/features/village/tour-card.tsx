@@ -109,7 +109,7 @@ function Setup({ onFinish }: { onFinish: () => void }) {
       )}
       {failed && <ThemedText themeColor="danger">Kaydedilemedi. Tekrar dene.</ThemedText>}
       <Dots step={tourSteps.length} />
-      <ActionButton label="Köye gir" primary disabled={busy} onPress={start} />
+      <ActionButton label="Devam" primary disabled={busy} onPress={start} />
     </>
   );
 }

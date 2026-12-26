@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useFinance } from '@/shared/finance/finance-provider';
+import { periodOf, periodStart } from '@/engine';
 import { formatDate } from '@/shared/format/date';
-import { usePreferences } from '@/shared/preferences/preferences-provider';
+import { defaultPreferences, usePreferences } from '@/shared/preferences/preferences-provider';
 import { emptySnapshot, readBackup, writeBackup, type Backup } from '@/shared/storage/backup';
 import { Spacing } from '@/shared/theme/theme';
+import type { DateString, Preferences } from '@/shared/types';
 import { ActionButton } from '@/shared/ui/action-button';
 import { Card } from '@/shared/ui/card';
 import { successFeedback } from '@/shared/ui/haptics';
@@ -23,7 +25,7 @@ interface Message {
 
 /** Kayıtların nerede durduğu, yedekleme, geri yükleme ve hepsini silme. */
 export function DataCard() {
-  const { today, records, village, replaceAll } = useFinance();
+  const { today, startDay, records, replace } = useFinance();
   const { preferences, update } = usePreferences();
   const [pending, setPending] = useState<Pending | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
@@ -48,7 +50,8 @@ export function DataCard() {
       const content = writeBackup({
         createdAt: new Date().toISOString(),
         villageName: preferences?.villageName ?? '',
-        snapshot: { ...records, village },
+        periodStartDay: startDay,
+        snapshot: records,
       });
       await saveBackupFile(`dragons-haven-${today}.json`, content);
       return { text: 'Yedek dosyası hazırlandı. Güvendiğin bir yerde sakla.' };
@@ -68,12 +71,8 @@ export function DataCard() {
     run(async () => {
       if (!pending) return null;
       const restoring = pending.kind === 'restore';
-      await replaceAll(restoring ? pending.backup.snapshot : emptySnapshot);
-      await update(
-        restoring
-          ? { villageName: pending.backup.villageName }
-          : { villageName: '', tourDone: false }
-      );
+      await replace(restoring ? pending.backup.snapshot : emptySnapshot);
+      await update(restoring ? restoredPreferences(pending.backup, today) : defaultPreferences);
       setPending(null);
       return { text: restoring ? 'Yedek yüklendi, köyün geri geldi.' : 'Bütün kayıtlar silindi.' };
     }, 'İşlem tamamlanamadı. Tekrar dene.');
@@ -125,9 +124,22 @@ export function DataCard() {
   );
 }
 
+function restoredPreferences(
+  { villageName, periodStartDay, snapshot }: Backup,
+  today: DateString
+): Partial<Preferences> {
+  return {
+    villageName,
+    periodStartDay,
+    // Eski yedekte hedef yoktur; dönem ve hedefler yeniden sorulur.
+    planDone: snapshot.targets.length > 0,
+    seenPeriodStart: periodStart(periodOf(today, periodStartDay), periodStartDay),
+  };
+}
+
 function question(pending: Pending): string {
   if (pending.kind === 'erase') {
-    return 'Hesapların, işlemlerin, bütçelerin, yatırımların, hedeflerin ve binalarının seviyesi silinsin mi? Bu işlem geri alınamaz.';
+    return 'Hesapların, işlemlerin, bütçelerin, yatırımların ve hedeflerin silinsin mi? Köyün baştan başlar. Bu işlem geri alınamaz.';
   }
   const { createdAt, snapshot } = pending.backup;
   const { transactions, investments, goals } = snapshot;

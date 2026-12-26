@@ -42,7 +42,7 @@ InveStory (uygulamadaki adıyla Dragon's Haven) gelir, gider, yatırım ve birik
 | `src/features/village` | Yunus Emre |
 | `src/engine` | Sena |
 | `src/features/investments` | Rana |
-| `src/features/wallet`, `src/features/goals`, `src/features/auth`, `supabase`, `src/shared`, `src/app`, `assets/models`, `tools/models`, `docs`, `package.json` ve diğer ayar dosyaları | Ortak |
+| `src/features/wallet`, `src/features/goals`, `src/features/auth`, `src/features/history`, `supabase`, `src/shared`, `src/app`, `assets/models`, `tools/models`, `docs`, `package.json` ve diğer ayar dosyaları | Ortak |
 
 ### Binalar
 
@@ -65,7 +65,8 @@ Köydeki binalar 3D modeldir ve `tools/models` içindeki kodla üretilir. `asset
 - 3D modeller `assets/models/manifest.ts`, resimleri `assets/images/places/manifest.ts` üzerinden kullanılır.
 - Ekranlar `@/shared/ui` parçalarıyla kurulur: sekmeler `SceneScreen`, formlar `FormSheet`, düğmeler `ActionButton`. Renk ve boşluk `@/shared/theme/theme` içinden gelir, ekrana elle renk yazılmaz.
 - Kalın yazı `fontWeight` ile değil `ThemedText` türüyle verilir (`heading`, `smallBold`); yazı tipinin kalını ayrı dosyadır.
-- Para ile ilgisi olmayan tercihler (köyün adı, tanıtımın izlenmesi) `usePreferences()` ile okunur ve yazılır.
+- Bütçe ve özet takvim ayına göre değil, kullanıcının seçtiği döneme göre hesaplanır. Dönemi `useFinance()` verir; tarih kesmek için `@/engine` içindeki dönem fonksiyonlarını kullan.
+- Kayıt olmayan tercihler (köyün adı, dönemin başladığı gün) `usePreferences()` ile okunur ve yazılır.
 - Kayıtlara yeni alan ekleyince `src/shared/storage/backup.ts` içindeki denetime de ekle, yoksa yedekten geri gelmez.
 
 ### Branch kuralları

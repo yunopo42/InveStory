@@ -7,17 +7,20 @@ import {
   dayOf,
   goalProgress,
   moneySummary,
+  periodOf,
   withDefaultAccount,
   type AccountBalance,
   type MoneySummary,
+  type VillageInput,
 } from '@/engine';
+import { usePreferences } from '@/shared/preferences/preferences-provider';
 import { storage, type Repository, type Snapshot } from '@/shared/storage';
 import type {
   Contribution,
   DateString,
   Investment,
   MarketPrices,
-  MonthString,
+  PeriodKey,
   Transaction,
   Transfer,
   VillageState,
@@ -27,28 +30,30 @@ import { withMarketPrices } from './market-value';
 import { useMarketPrices } from './use-market-prices';
 import { emitVillageEvent } from './village-events';
 
-export type FinanceRecords = Omit<Snapshot, 'village'>;
-
-type ListName = keyof FinanceRecords;
-type RecordOf<K extends ListName> = FinanceRecords[K][number];
+type ListName = keyof Snapshot;
+type RecordOf<K extends ListName> = Snapshot[K][number];
 
 export interface Finance {
-  /** Bugünün tarihi ve ayı, Türkiye saatine göre. */
+  /** Bugünün tarihi, Türkiye saatine göre. */
   today: DateString;
-  month: MonthString;
+  /** İçinde bulunulan dönem ve dönemlerin başladığı gün. */
+  period: PeriodKey;
+  startDay: number;
   /** Kayıtlar okunana kadar `null`. Döviz ve gram altının değeri son fiyatla hesaplanmıştır. */
-  records: FinanceRecords | null;
+  records: Snapshot | null;
   /** Son alınan döviz kurları ve altın fiyatı. İnternet yoksa eski olabilir, zamanı içindedir. */
   prices: MarketPrices;
   balances: AccountBalance[];
   summary: MoneySummary | null;
   village: VillageState | null;
+  /** Köyün hesaplandığı veri; geçmiş dönemler de bundan bulunur. */
+  villageInput: VillageInput | null;
   failed: boolean;
   reload: () => Promise<void>;
   save: <K extends ListName>(list: K, item: RecordOf<K>) => Promise<void>;
   remove: (list: ListName, id: string) => Promise<void>;
-  /** Bütün kayıtların yerine bunları koyar. */
-  replaceAll: (snapshot: Snapshot) => Promise<void>;
+  /** Verilen listelerin yerine bunları koyar, diğerlerine dokunmaz. */
+  replace: (lists: Partial<Snapshot>) => Promise<void>;
 }
 
 const LISTS: readonly ListName[] = [
@@ -59,20 +64,21 @@ const LISTS: readonly ListName[] = [
   'investments',
   'goals',
   'contributions',
+  'targets',
 ];
 
 const NO_PRICES: MarketPrices = { rates: {}, gold: null };
 
 const FinanceContext = createContext<Finance | null>(null);
 
-async function readRecords(): Promise<FinanceRecords> {
+async function readRecords(): Promise<Snapshot> {
   const lists = await Promise.all(LISTS.map((name) => storage[name].list()));
   const records = Object.fromEntries(LISTS.map((name, index) => [name, lists[index]]));
-  return records as unknown as FinanceRecords;
+  return records as unknown as Snapshot;
 }
 
 /** Yeni kaydın köyde hangi harekete dönüştüğü. Düzenlenen eski kayıt köyde canlanmaz. */
-function announce(list: ListName, item: RecordOf<ListName>, before: FinanceRecords, today: DateString) {
+function announce(list: ListName, item: RecordOf<ListName>, before: Snapshot) {
   if (before[list].some(({ id }) => id === item.id)) return;
 
   if (list === 'transactions') {
@@ -95,8 +101,8 @@ function announce(list: ListName, item: RecordOf<ListName>, before: FinanceRecor
     const goal = before.goals.find(({ id }) => id === contribution.goalId);
     const completes =
       goal !== undefined &&
-      !goalProgress(goal, before.contributions, today).done &&
-      goalProgress(goal, [...before.contributions, contribution], today).done;
+      !goalProgress(goal, before.contributions).done &&
+      goalProgress(goal, [...before.contributions, contribution]).done;
     emitVillageEvent({
       kind: completes ? 'goal-completed' : 'saving',
       building: 'treasury',
@@ -110,17 +116,16 @@ function announce(list: ListName, item: RecordOf<ListName>, before: FinanceRecor
 export function FinanceProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState(() => new Date().toISOString());
   /** Depodaki kayıtlar, olduğu gibi. */
-  const [saved, setSaved] = useState<FinanceRecords | null>(null);
+  const [saved, setSaved] = useState<Snapshot | null>(null);
+  const { preferences } = usePreferences();
+  const startDay = preferences?.periodStartDay ?? null;
   const prices = useMarketPrices();
-  /** Depodan okunan köy. Yalnızca kazanılmış seviyeler için gerekir. */
-  const [savedVillage, setSavedVillage] = useState<VillageState | null>(null);
   const [failed, setFailed] = useState(false);
 
   const reload = useCallback(async () => {
     try {
-      const [nextRecords, nextVillage] = await Promise.all([readRecords(), storage.village.get()]);
+      const nextRecords = await readRecords();
       setNow(new Date().toISOString());
-      setSavedVillage(nextVillage);
       setSaved(nextRecords);
       setFailed(false);
     } catch {
@@ -131,7 +136,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Depodan okuma bitince yazılır.
     reload();
-    // Uygulama ertesi gün arka plandan dönünce gün ve ay yenilensin.
+    // Uygulama ertesi gün arka plandan dönünce gün ve dönem yenilensin.
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') setNow(new Date().toISOString());
     });
@@ -139,31 +144,31 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   }, [reload]);
 
   const today = dayOf(now);
-  const month = today.slice(0, 7);
+  const period = periodOf(today, startDay ?? 1);
 
   // Köy, özetler ve ekranlar aynı değeri görsün diye fiyatlar yalnızca burada uygulanır.
   const records = useMemo(
-    () => saved && prices && { ...saved, investments: withMarketPrices(saved.investments, prices) },
-    [saved, prices]
+    // Dönemin günü bilinmeden hesap yapılmaz; ekranlar o ana kadar yükleniyor görünür.
+    () =>
+      saved && prices && startDay !== null
+        ? { ...saved, investments: withMarketPrices(saved.investments, prices) }
+        : null,
+    [saved, prices, startDay]
   );
 
-  const village = useMemo(
-    () => records && calculateVillage({ ...records, previousVillage: savedVillage, now }),
-    [records, savedVillage, now]
+  const villageInput = useMemo(
+    () => (records ? { ...records, startDay: startDay ?? 1, today } : null),
+    [records, startDay, today]
   );
-
-  useEffect(() => {
-    // Kazanılan seviyeler kalıcı olsun. Yazılamazsa sonraki açılışta kayıtlardan yeniden hesaplanır.
-    if (village) storage.village.set(village).catch(() => {});
-  }, [village]);
+  const village = useMemo(() => villageInput && calculateVillage(villageInput), [villageInput]);
 
   const save = useCallback(
     async <K extends ListName>(list: K, item: RecordOf<K>) => {
       await (storage[list] as unknown as Repository<RecordOf<K>>).save(item);
-      if (records) announce(list, item, records, today);
+      if (records) announce(list, item, records);
       await reload();
     },
-    [records, reload, today]
+    [records, reload]
   );
 
   const remove = useCallback(
@@ -174,9 +179,9 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     [reload]
   );
 
-  const replaceAll = useCallback(
-    async (snapshot: Snapshot) => {
-      await storage.replaceAll(snapshot);
+  const replace = useCallback(
+    async (lists: Partial<Snapshot>) => {
+      await storage.replace(lists);
       await reload();
     },
     [reload]
@@ -185,19 +190,21 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Finance>(
     () => ({
       today,
-      month,
+      period,
+      startDay: startDay ?? 1,
       records: records && { ...records, accounts: withDefaultAccount(records.accounts) },
       prices: prices ?? NO_PRICES,
       balances: records ? accountBalances(records) : [],
-      summary: records && moneySummary(records, month),
+      summary: records && moneySummary(records, period, startDay ?? 1),
       village,
+      villageInput,
       failed,
       reload,
       save,
       remove,
-      replaceAll,
+      replace,
     }),
-    [today, month, records, prices, village, failed, reload, save, remove, replaceAll]
+    [today, period, startDay, records, prices, village, villageInput, failed, reload, save, remove, replace]
   );
 
   return <FinanceContext value={value}>{children}</FinanceContext>;

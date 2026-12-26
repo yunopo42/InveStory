@@ -1,30 +1,34 @@
+import { SPENT_PERCENTS_FOR_DROPS } from '@/engine';
+import { targetHint } from '@/shared/plan/target-text';
 import type { BuildingState } from '@/shared/types';
 
-const number = (value: number) => String(value).replace('.', ',');
-
 /**
- * Sonraki seviye için gereken. Metinler `src/engine/README.md` içindeki kuralları anlatır;
+ * Binanın seviyesini neyin değiştirdiği. Metinler `src/engine/README.md` içindeki kuralları anlatır;
  * kural değişirse burayı da güncelle.
  */
-export function levelHint({ type, level, status, next }: BuildingState): string {
-  if (level === 5) return 'En yüksek seviyede.';
-  if (type === 'castle') return 'Diğer binaların ortalama seviyesiyle birlikte yükselir.';
-  if (next === null) {
-    return level === 1 && status === 'no-budget'
-      ? 'Bu kategoriye bütçe koyunca 2. seviyeye çıkar.'
-      : 'Kazandığın seviye korunuyor, geri düşmez.';
-  }
-  const progress = `${number(next.current)} / ${number(next.target)}`;
+export function levelHint(state: BuildingState): string {
+  const { type, level, status, percent } = state;
   switch (type) {
+    case 'castle':
+      return 'Diğer binaların ortalaması. Bütçesi olmayan bina sayılmaz.';
     case 'bank':
-      return `Paran ${number(next.current)} aylık giderini karşılıyor. Sonraki seviye ${number(next.target)} ayda.`;
-    case 'treasury':
-      return `Geliri giderinden fazla olan ay: ${progress}`;
-    case 'farm':
-      return `Gelir yazdığın ay: ${progress}`;
     case 'investment':
-      return `Farklı yatırım türü: ${progress}. Seviye, yatırdığın tutara bakmaz.`;
+      return targetHint(state);
+    case 'treasury':
+      return percent === null
+        ? 'Banka ve yatırım hedefi koyunca büyümeye başlar.'
+        : `Banka ve yatırım hedeflerinin ortalaması: %${percent}. Dönem değişince sıfırlanmaz.`;
+    case 'farm':
+      if (!percent) return 'Gelir yazdıkça büyür. Her dönem baştan başlar.';
+      return percent >= 100
+        ? 'Bu dönemin geliri harcamalarına yetiyor.'
+        : `Bu dönemin geliri, bütçenin (bütçe yoksa giderinin) %${percent} kadarını karşılıyor.`;
     default:
-      return `Bütçe içinde kapanan ay: ${progress}`;
+      if (status === 'no-budget' || percent === null) return 'Bütçe koyunca bina 5. seviyeden başlar.';
+      if (level === 1) return 'Bütçe aşıldı. Yeni dönemde yeniden 5. seviyeden başlar.';
+      if (type === 'housing') return 'Kira ve fatura topluca ödenir; ev, bütçe aşılmadıkça yıpranmaz.';
+      return level === 2
+        ? `Bütçenin %${percent} kadarı harcandı. Aşılırsa bina 1. seviyeye iner.`
+        : `Bütçenin %${percent} kadarı harcandı. %${SPENT_PERCENTS_FOR_DROPS[5 - level]} olunca ${level - 1}. seviyeye iner.`;
   }
 }

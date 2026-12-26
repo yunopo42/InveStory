@@ -37,7 +37,7 @@ Tarih: 25 Aralık 2026. Denetlenen durum: `main` (3002439) ile onaylı 4, 5 ve 6
 
 1. **Köy gerçek veriyi göstermiyor.** Motor yazılmış, ekrana bağlanmamış.
 2. **Gelir ve harcama girilemiyor.** Bu yüzden motorun girdisi hep boş.
-3. **Bina seviyesi harcamayla artıyor.** Market 1.000 TL harcamada bir kat çıkıyor. Yeni ürün yönü bunun tersini istiyor: seviye sağlıklı davranışla artmalı.
+3. **Bina seviyesi harcamayla artıyor.** Market 1.000 TL harcamada bir kat çıkıyor. Yeni ürün yönü bunun tersini istiyor: harcadıkça bina yıpranmalı.
 4. **Yatırım seviyesi yatırılan tutarla artıyor.** Kullanıcıyı gücünün üstünde yatırıma itebilir.
 5. **Hesap ve transfer kavramı yok.** Kendi hesapları arasında para taşıyan kullanıcı bunu gelir ya da gider yazmak zorunda.
 6. **Eski yatırımı eklemek nakdi eksiye düşürüyor.** Uygulamadan önce alınmış altın da bugünkü paradan düşülüyor.

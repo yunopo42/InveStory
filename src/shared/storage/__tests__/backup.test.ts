@@ -1,6 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { calculateVillage } from '@/engine';
 import {
   mockAccounts,
   mockBudgets,
@@ -18,7 +17,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 
 const createdAt = '2026-12-25T12:00:00.000Z';
-const records = {
+const snapshot: Snapshot = {
   accounts: mockAccounts,
   transactions: mockTransactions,
   transfers: mockTransfers,
@@ -26,10 +25,16 @@ const records = {
   investments: mockInvestments,
   goals: mockGoals,
   contributions: mockContributions,
+  targets: [
+    { id: 'target-1', building: 'bank', targetKurus: 5000000, fromKurus: 1550000, since: '2026-12-01' },
+  ],
 };
-const village = calculateVillage({ ...records, previousVillage: null, now: createdAt });
-const snapshot: Snapshot = { ...records, village };
-const content = writeBackup({ createdAt, villageName: 'Ejder Vadisi', snapshot });
+const content = writeBackup({
+  createdAt,
+  villageName: 'Ejder Vadisi',
+  periodStartDay: 15,
+  snapshot,
+});
 
 const changed = (change: (data: Record<string, any>) => void) => {
   const data = JSON.parse(content);
@@ -39,15 +44,23 @@ const changed = (change: (data: Record<string, any>) => void) => {
 
 beforeEach(() => AsyncStorage.clear());
 
-test('alınan yedek aynı kayıtları ve seviyeleri geri verir', () => {
+test('alınan yedek aynı kayıtları, dönemi ve hedefleri geri verir', () => {
   const { backup } = readBackup(content);
 
   expect(backup?.villageName).toBe('Ejder Vadisi');
-  const { village: restored, ...rest } = backup?.snapshot as Snapshot;
-  expect(rest).toEqual(records);
-  for (const { type, level } of Object.values(village.buildings)) {
-    expect(restored?.buildings[type].level).toBe(level);
-  }
+  expect(backup?.periodStartDay).toBe(15);
+  expect(backup?.snapshot).toEqual(snapshot);
+});
+
+test('dönem ve hedeften önce alınmış yedek açılır', () => {
+  const { backup } = changed((data) => {
+    delete data.periodStartDay;
+    delete data.targets;
+    data.levels = { castle: 3 };
+  });
+
+  expect(backup?.periodStartDay).toBe(1);
+  expect(backup?.snapshot).toEqual({ ...snapshot, targets: [] });
 });
 
 test('döviz ve gram miktarı yedekten geri gelir, bu alanları olmayan eski yedek de açılır', () => {
@@ -85,7 +98,9 @@ test.each<[string, (data: Record<string, any>) => void]>([
   ['eksi gram', (data) => (data.investments[0].goldCentigrams = -200)],
   ['eksik liste', (data) => delete data.goals],
   ['aynı kimlik', (data) => data.goals.push(data.goals[0])],
-  ['seviye 9', (data) => (data.levels.castle = 9)],
+  ['ayın 32. günü', (data) => (data.periodStartDay = 32)],
+  ['bilinmeyen hedef binası', (data) => (data.targets[0].building = 'castle')],
+  ['başlangıcın altında hedef', (data) => (data.targets[0].targetKurus = 100)],
   ['boş kayıt', (data) => (data.accounts[0] = null)],
 ])('bozuk yedeği reddeder: %s', (_, change) => {
   expect(changed(change)).toEqual({
@@ -102,11 +117,11 @@ test('tanımadığı alanları almaz', () => {
 
 test('yedek yüklenince eski kayıtların yerine geçer, silince hepsi boşalır', async () => {
   await storage.transactions.save({ ...mockTransactions[0], id: 'eski' });
-  await storage.replaceAll(snapshot);
+  await storage.replace(snapshot);
   expect(await storage.transactions.list()).toEqual(mockTransactions);
-  expect(await storage.village.get()).toEqual(village);
+  expect(await storage.targets.list()).toEqual(snapshot.targets);
 
-  await storage.replaceAll(emptySnapshot);
+  await storage.replace(emptySnapshot);
   expect(await storage.transactions.list()).toEqual([]);
-  expect(await storage.village.get()).toBeNull();
+  expect(await storage.targets.list()).toEqual([]);
 });

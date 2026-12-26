@@ -4,42 +4,32 @@ import type {
   BuildingState,
   BuildingType,
   Contribution,
+  DateString,
   Goal,
+  Kurus,
+  SavingsTarget,
   SpendingBuildingType,
-  Timestamp,
+  TargetBuildingType,
   VillageState,
 } from '@/shared/types';
 
 import { accountBalances, type AccountRecords } from './accounts';
-import {
-  CUSHION_MONTHS_FOR_LEVELS,
-  GOOD_MONTHS_FOR_LEVELS,
-  HABIT_MONTHS_FOR_LEVELS,
-  INVESTMENT_KINDS_FOR_LEVELS,
-} from './constants';
+import { SPENT_PERCENTS_FOR_DROPS, TARGET_PERCENTS_FOR_LEVELS } from './constants';
 import { dragonState } from './dragon';
-import { dayOf } from './month';
-import { goodMonths, spendingSummary } from './spending';
-import { averageMonthlyExpense, monthlyFlow, recordedMonths } from './summary';
+import { periodOf } from './period';
+import { spendingSummary, type SpendingSummary } from './spending';
+import { periodFlow } from './summary';
+import { savedAmounts, targetProgress } from './targets';
 
 export interface VillageInput extends AccountRecords {
   budgets: readonly Budget[];
   goals: readonly Goal[];
   contributions: readonly Contribution[];
-  /** Daha önce kaydedilmiş köy yoksa `null`. */
-  previousVillage: VillageState | null;
-  now: Timestamp;
-}
-
-type Step = Pick<BuildingState, 'level' | 'next'>;
-
-/** Ölçü eşiklere ulaştıkça 1. seviyeden yukarı çıkar. */
-function climb(current: number, targets: readonly number[], firstLevel = 1): Step {
-  const passed = targets.filter((target) => current >= target).length;
-  return {
-    level: (firstLevel + passed) as BuildingLevel,
-    next: passed < targets.length ? { current, target: targets[passed] } : null,
-  };
+  targets: readonly SavingsTarget[];
+  /** Dönemin başladığı gün, 1-31. */
+  startDay: number;
+  /** Köyün hangi güne göre hesaplanacağı. Sonraki kayıtlar sayılmaz, geçmiş dönemler böyle bulunur. */
+  today: DateString;
 }
 
 export const SPENDING_BUILDINGS: readonly SpendingBuildingType[] = [
@@ -51,61 +41,117 @@ export const SPENDING_BUILDINGS: readonly SpendingBuildingType[] = [
   'entertainment',
 ];
 
-/** Motorun ana fonksiyonu: kayıtlardan köyün yeni durumunu hesaplar. */
+/** Hedefe yaklaştıkça 1. seviyeden yukarı çıkar. Yüzde yoksa ölçülecek bir hedef de yoktur. */
+function climb(percent: number | null): BuildingLevel {
+  const passed = TARGET_PERCENTS_FOR_LEVELS.filter((step) => (percent ?? 0) >= step).length;
+  return (1 + passed) as BuildingLevel;
+}
+
+/** Harcama arttıkça 5. seviyeden aşağı iner. Bütçe yoksa ölçülemez, 1. seviye döner. */
+export function spendingLevel(
+  type: SpendingBuildingType,
+  { spentKurus, budgetKurus }: SpendingSummary
+): BuildingLevel {
+  if (budgetKurus === null) return 1;
+  if (spentKurus > budgetKurus) return 1;
+  // Kira ve fatura topluca ödenir. Ev bu yüzden bütçe içinde yıpranmaz.
+  if (spentKurus === 0 || type === 'housing') return 5;
+  // Bölme yerine çarpma: tam sınırda yuvarlama hatası olmaz.
+  const drops = SPENT_PERCENTS_FOR_DROPS.filter((step) => spentKurus * 100 >= budgetKurus * step);
+  return (5 - drops.length) as BuildingLevel;
+}
+
+function spentPercent({ spentKurus, budgetKurus }: SpendingSummary): number | null {
+  if (budgetKurus === null) return null;
+  if (spentKurus === 0) return 0;
+  return budgetKurus === 0 ? 100 : Math.floor((spentKurus * 100) / budgetKurus);
+}
+
+/** Gelirin dönemin bütçesini, bütçe yoksa giderini karşılama oranı. */
+function coveredPercent(incomeKurus: Kurus, neededKurus: Kurus): number {
+  if (incomeKurus === 0) return 0;
+  return neededKurus === 0 ? 100 : Math.min(100, Math.floor((incomeKurus * 100) / neededKurus));
+}
+
+/** Verilen günden sonraki kayıtlar olmadan. */
+export function recordsUntil<
+  T extends AccountRecords & { contributions: readonly Contribution[] },
+>(records: T, today: DateString): T {
+  return {
+    ...records,
+    transactions: records.transactions.filter((item) => item.date <= today),
+    transfers: records.transfers.filter((item) => item.date <= today),
+    investments: records.investments.filter((item) => item.purchasedAt <= today),
+    contributions: records.contributions.filter((item) => item.date <= today),
+  };
+}
+
+/**
+ * Motorun ana fonksiyonu: kayıtlardan köyün bir gündeki durumunu hesaplar. Seviye hiçbir yerde
+ * saklanmaz; harcama binaları ve çiftlik yeni dönemde bu yüzden kendiliğinden baştan başlar.
+ */
 export function calculateVillage(input: VillageInput): VillageState {
-  const { transactions, budgets, investments, goals, contributions, previousVillage, now } = input;
-  const today = dayOf(now);
-  const month = today.slice(0, 7);
-  const flow = monthlyFlow(transactions, month);
+  const { transactions, budgets, goals, contributions, targets, startDay, today, ...rest } =
+    recordsUntil(input, input.today);
+  const records: AccountRecords = { transactions, ...rest };
+  const period = periodOf(today, startDay);
+  const flow = periodFlow(transactions, period, startDay);
+  const saved = savedAmounts(records);
 
-  /** Kazanılan seviye geri düşmez: kayıt düzeltilince ya da kötü bir ayda bina küçülmez. */
-  const keep = (type: BuildingType, { level, next }: Step, status: BuildingState['status']): BuildingState => {
-    const earned = previousVillage?.buildings[type]?.level ?? 1;
-    return level >= earned ? { type, level, status, next } : { type, level: earned, status, next: null };
+  const summaries = SPENDING_BUILDINGS.map(
+    (type) => [type, spendingSummary(type, transactions, budgets, period, startDay)] as const
+  );
+  const spending = Object.fromEntries(
+    summaries.map(([type, summary]): [string, BuildingState] => [
+      type,
+      {
+        type,
+        level: spendingLevel(type, summary),
+        status: summary.status,
+        percent: spentPercent(summary),
+        stars: 0,
+      },
+    ])
+  ) as Record<SpendingBuildingType, BuildingState>;
+
+  const measured = (type: BuildingType, percent: number | null, stars = 0): BuildingState => ({
+    type,
+    level: climb(percent),
+    status: 'on-track',
+    percent,
+    stars,
+  });
+  const towardsTarget = (type: TargetBuildingType) => {
+    const { percent, stars } = targetProgress(type, targets, saved[type], today);
+    return measured(type, percent, stars);
   };
+  const bank = towardsTarget('bank');
+  const investment = towardsTarget('investment');
+  const treasury =
+    bank.percent === null && investment.percent === null
+      ? null
+      : Math.floor(((bank.percent ?? 0) + (investment.percent ?? 0)) / 2);
 
-  const spending = (type: SpendingBuildingType): BuildingState => {
-    const hasBudget = budgets.some((item) => item.category === type);
-    const step: Step = hasBudget
-      ? climb(goodMonths(type, transactions, budgets, month), GOOD_MONTHS_FOR_LEVELS, 2)
-      : { level: 1, next: null };
-    return keep(type, step, spendingSummary(type, transactions, budgets, month).status);
-  };
-
-  const balances = accountBalances(input);
-  const total = (items: typeof balances) => items.reduce((sum, item) => sum + item.balanceKurus, 0);
-  const averageExpense = averageMonthlyExpense(transactions, month);
-  const cushion = total(balances.filter(({ account }) => account.kind !== 'investment'));
-  // Ekranda da gösterildiği için aşağı yuvarlanır: 2,99 ay "3 ay" görünüp seviye vermemezlik etmesin.
-  const cushionMonths =
-    averageExpense > 0 ? Math.max(0, Math.floor((cushion * 10) / averageExpense) / 10) : 0;
-
-  const months = recordedMonths(transactions);
-  const incomeMonths = months.filter(
-    (item) => item <= month && monthlyFlow(transactions, item).incomeKurus > 0
-  ).length;
-  const positiveMonths = months.filter((item) => {
-    const { incomeKurus, expenseKurus } = monthlyFlow(transactions, item);
-    return item < month && incomeKurus > expenseKurus;
-  }).length;
-  const kinds = new Set(investments.map((item) => item.kind)).size;
+  const other = spendingSummary('other', transactions, budgets, period, startDay);
+  const planned = [other, ...summaries.map(([, summary]) => summary)].reduce(
+    (sum, { budgetKurus }) => sum + (budgetKurus ?? 0),
+    0
+  );
 
   const others: Omit<Record<BuildingType, BuildingState>, 'castle'> = {
-    bank: keep('bank', climb(cushionMonths, CUSHION_MONTHS_FOR_LEVELS), 'on-track'),
-    treasury: keep('treasury', climb(positiveMonths, HABIT_MONTHS_FOR_LEVELS), 'on-track'),
-    investment: keep('investment', climb(kinds, INVESTMENT_KINDS_FOR_LEVELS), 'on-track'),
-    farm: keep('farm', climb(incomeMonths, HABIT_MONTHS_FOR_LEVELS), 'on-track'),
-    market: spending('market'),
-    restaurant: spending('restaurant'),
-    housing: spending('housing'),
-    transport: spending('transport'),
-    education: spending('education'),
-    entertainment: spending('entertainment'),
+    bank,
+    investment,
+    treasury: measured('treasury', treasury),
+    farm: measured('farm', coveredPercent(flow.incomeKurus, planned || flow.expenseKurus)),
+    ...spending,
   };
-  const levels = Object.values(others).map((item) => item.level);
+  // Bütçesi konmamış bina ölçülmediği için kalenin ortalamasını da değiştirmez.
+  const levels = Object.values(others)
+    .filter(({ status }) => status !== 'no-budget')
+    .map(({ level }) => level);
   const average = Math.floor(levels.reduce<number>((sum, item) => sum + item, 0) / levels.length);
-  const buildings = {
-    castle: keep('castle', { level: average as BuildingLevel, next: null }, 'on-track'),
+  const buildings: VillageState['buildings'] = {
+    castle: { type: 'castle', level: average as BuildingLevel, status: 'on-track', percent: null, stars: 0 },
     ...others,
   };
 
@@ -117,9 +163,10 @@ export function calculateVillage(input: VillageInput): VillageState {
       buildings,
       spendingTypes: SPENDING_BUILDINGS,
       flow,
-      cashKurus: total(balances),
+      cashKurus: accountBalances(records).reduce((sum, item) => sum + item.balanceKurus, 0),
+      period,
+      startDay,
       today,
     }),
-    updatedAt: now,
   };
 }

@@ -13,7 +13,8 @@ export const setupPlace: Place = buildingPlace('castle');
 
 const mountain = regionPlaces.find(({ open }) => !open) ?? null;
 
-/** İlk açılıştaki tanıtım. Son adımdan sonra köyün adı ve başlangıç parası sorulur. */
+/** İlk açılıştaki tanıtım. Son adımdan sonra köyün adı ve başlangıç parası,
+ * ardından dönem, bütçe ve hedefler sorulur. */
 export const tourSteps: readonly TourStep[] = [
   {
     title: 'Burası senin köyün',
@@ -22,12 +23,12 @@ export const tourSteps: readonly TourStep[] = [
   },
   {
     title: 'Her harcamanın bir binası var',
-    text: 'Market pazara, kira eve gider. Bütçe koyup içinde kaldığın her ay o bina gelişir. Kazandığın seviye geri düşmez.',
+    text: 'Market pazara, kira eve gider. Binalar her dönem en iyi hâliyle başlar; bütçen harcandıkça yıpranır, yeni dönemde yenilenir.',
     place: buildingPlace('market'),
   },
   {
-    title: 'Ejderha hazineni korur',
-    text: 'Yatırımların mağarasında birikir. Birikim hedeflerin de köyde gemiye, kuleye ya da heykele dönüşür.',
+    title: 'Biriktirdikçe büyür',
+    text: 'Banka ve ejderhanın mağarası küçük başlar, koyduğun hedefe yaklaştıkça büyür. Dönem değişince sıfırlanmaz.',
     place: buildingPlace('investment'),
   },
   ...(mountain

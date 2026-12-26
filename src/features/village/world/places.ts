@@ -1,5 +1,5 @@
 import { goalProgress } from '@/engine';
-import type { BuildingType, Contribution, DateString, Goal, GoalStructure } from '@/shared/types';
+import type { BuildingType, Contribution, Goal, GoalStructure } from '@/shared/types';
 
 import { project, type Size, type ScreenPoint, type View } from './camera';
 import layout from './layout.json';
@@ -85,10 +85,9 @@ export const SEA_LEVEL = -0.42;
  */
 export function placeGoals(
   goals: readonly Goal[],
-  contributions: readonly Contribution[],
-  today: DateString
+  contributions: readonly Contribution[]
 ): GoalPlace[] {
-  const progress = goals.map((goal) => ({ goal, ...goalProgress(goal, contributions, today) }));
+  const progress = goals.map((goal) => ({ goal, ...goalProgress(goal, contributions) }));
   const ordered = [...progress.filter((item) => !item.done), ...progress.filter((item) => item.done)];
   const used: Record<GoalStructure, number> = { ship: 0, tower: 0, statue: 0 };
 

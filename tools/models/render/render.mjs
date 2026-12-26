@@ -1,4 +1,4 @@
-// Modellerin resimlerini çeker: node tools/models/render/render.mjs MODELLER ÇIKTI [places,scene,icon]
+// Modellerin resimlerini çeker: node tools/models/render/render.mjs MODELLER ÇIKTI [places,spending,scene,icon]
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -10,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
 const [models, out, only] = process.argv.slice(2);
 if (!models || !out) {
-  console.error('Kullanım: node render.mjs MODELLER ÇIKTI [places,scene,icon]');
+  console.error('Kullanım: node render.mjs MODELLER ÇIKTI [places,spending,scene,icon]');
   process.exit(1);
 }
 const chrome = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';

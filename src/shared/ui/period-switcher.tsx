@@ -1,34 +1,42 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { addMonths } from '@/engine';
-import { formatMonth } from '@/shared/format/date';
+import { addPeriods } from '@/engine';
+import { formatPeriod } from '@/shared/format/date';
 import { Radius } from '@/shared/theme/theme';
-import type { MonthString } from '@/shared/types';
+import type { PeriodKey } from '@/shared/types';
 
 import { tapFeedback } from './haptics';
 import { Icon, type IconName } from './icon';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
-interface MonthSwitcherProps {
-  month: MonthString;
+interface PeriodSwitcherProps {
+  period: PeriodKey;
+  startDay: number;
+  /** Bundan öncesine geçilemez. */
+  earliest?: PeriodKey;
   /** Bundan sonrasına geçilemez. */
-  latest: MonthString;
-  onChange: (month: MonthString) => void;
+  latest: PeriodKey;
+  onChange: (period: PeriodKey) => void;
 }
 
-export function MonthSwitcher({ month, latest, onChange }: MonthSwitcherProps) {
+export function PeriodSwitcher({ period, startDay, earliest, latest, onChange }: PeriodSwitcherProps) {
   return (
     <View style={styles.row}>
-      <Arrow icon="previous" label="Önceki ay" onPress={() => onChange(addMonths(month, -1))} />
-      <ThemedText type="heading" accessibilityLiveRegion="polite">
-        {formatMonth(month)}
+      <Arrow
+        icon="previous"
+        label="Önceki dönem"
+        disabled={earliest !== undefined && period <= earliest}
+        onPress={() => onChange(addPeriods(period, -1))}
+      />
+      <ThemedText type="heading" accessibilityLiveRegion="polite" style={styles.name}>
+        {formatPeriod(period, startDay)}
       </ThemedText>
       <Arrow
         icon="next"
-        label="Sonraki ay"
-        disabled={month >= latest}
-        onPress={() => onChange(addMonths(month, 1))}
+        label="Sonraki dönem"
+        disabled={period >= latest}
+        onPress={() => onChange(addPeriods(period, 1))}
       />
     </View>
   );
@@ -64,6 +72,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  name: {
+    flexShrink: 1,
+    textAlign: 'center',
   },
   button: {
     width: 44,

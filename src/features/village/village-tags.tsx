@@ -1,5 +1,6 @@
 import { budgetColors } from '@/shared/finance/budget-text';
 import { buildingInfo } from '@/shared/finance/building-info';
+import { missingPlan } from '@/shared/finance/building-need';
 import type { BuildingState, VillageState } from '@/shared/types';
 
 import { PlaceTag } from './world/place-tag';
@@ -21,7 +22,9 @@ export function VillageTags({ village, goals, view, size, onWidth, onSelect }: V
   return (
     <>
       {buildingPlaces.map((place) => {
-        const { level, status } = village.buildings[place.id];
+        const state = village.buildings[place.id];
+        const { level, status } = state;
+        const missing = missingPlan(state);
         const warned = status === 'near-limit' || status === 'over-limit';
         const { name, meaning } = buildingInfo[place.id];
         return (
@@ -30,8 +33,8 @@ export function VillageTags({ village, goals, view, size, onWidth, onSelect }: V
             place={place}
             name={name}
             // Durum yalnızca renkle anlatılmaz.
-            detail={warned ? `${level} !` : String(level)}
-            label={`${name}, ${meaning}, seviye ${level}${statusLabels[status] ?? ''}`}
+            detail={missing ?? (warned ? `${level} !` : String(level))}
+            label={`${name}, ${meaning}, ${missing ?? `seviye ${level}`}${statusLabels[status] ?? ''}`}
             warning={warned ? (budgetColors[status] as 'warning' | 'danger') : undefined}
             view={view}
             size={size}

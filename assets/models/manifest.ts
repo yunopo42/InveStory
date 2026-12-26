@@ -1,7 +1,7 @@
 import type { BuildingLevel, BuildingType, GoalStructure } from '@/shared/types';
 
 /**
- * Köyün 3D modelleri. Dosyaları `tools/models` üretir, elle değiştirilmez.
+ * Köyün 3D modelleri. Harcama binalarında 5 sağlam, 1 hurdadır. Dosyaları `tools/models` üretir, elle değiştirilmez.
  * Metro yalnızca sabit yazılmış `require` yollarını bulur; yolu değişkenle kurma.
  */
 export const buildingModels: Record<BuildingType, Record<BuildingLevel, number>> = {
@@ -82,6 +82,16 @@ export const buildingModels: Record<BuildingType, Record<BuildingLevel, number>>
     4: require('./entertainment_lv4.glb'),
     5: require('./entertainment_lv5.glb'),
   },
+};
+
+/** Bütçe konmamış harcama binası: küçük ama sağlam. Yıpranmayı bütçe ölçer. */
+export const newBuildingModels: Partial<Record<BuildingType, number>> = {
+  market: require('./market_new.glb'),
+  restaurant: require('./restaurant_new.glb'),
+  housing: require('./housing_new.glb'),
+  transport: require('./transport_new.glb'),
+  education: require('./education_new.glb'),
+  entertainment: require('./entertainment_new.glb'),
 };
 
 /** İnşaat aşamaları: %0, 25, 50, 75 ve 100. */

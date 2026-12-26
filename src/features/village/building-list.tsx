@@ -1,5 +1,7 @@
-import { buildingPictures, goalPictures } from '@/assets/images/places/manifest';
+import { goalPictures } from '@/assets/images/places/manifest';
 import { buildingInfo, structureNames } from '@/shared/finance/building-info';
+import { missingPlan } from '@/shared/finance/building-need';
+import { pictureOf } from '@/shared/finance/pictures';
 import type { VillageState } from '@/shared/types';
 import { Card } from '@/shared/ui/card';
 import { ListRow } from '@/shared/ui/list-row';
@@ -19,15 +21,17 @@ export function BuildingList({ village, goals, onSelect }: BuildingListProps) {
     <>
       <Card>
         {buildingPlaces.map(({ id }) => {
-          const { level } = village.buildings[id];
+          const state = village.buildings[id];
           return (
             <ListRow
               key={id}
               title={buildingInfo[id].name}
               detail={buildingInfo[id].meaning}
-              picture={buildingPictures[id][level - 1]}
+              picture={pictureOf(state)}
               onPress={() => onSelect(id)}
-              trailing={<ThemedText type="smallBold">{`Seviye ${level}`}</ThemedText>}
+              trailing={
+                <ThemedText type="smallBold">{missingPlan(state) ?? `Seviye ${state.level}`}</ThemedText>
+              }
             />
           );
         })}

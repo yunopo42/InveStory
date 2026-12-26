@@ -7,8 +7,10 @@ Kayıtlar şimdilik yalnızca cihazda durur; giriş sistemi ve bulut kaydı hen�
 ## Oyun fikri
 
 - **Köy, paranın resmidir.** On bir binanın her birinin parada bir karşılığı var: banka hesapların, pazar market harcaman, çiftlik gelirin, dağdaki mağara yatırımların.
-- **Binalar alışkanlıkla gelişir.** Seviye, harcanan ya da yatırılan tutara bağlı değildir. Bütçe içinde kapanan ay, düzenli gelir kaydı ve acil durum parası binaları büyütür.
-- **Köy cezalandırmaz.** Kazanılan seviye geri düşmez, bina yıkılmaz. Bütçe aşılınca bayrağın rengi değişir ve ejderha bunu suçlamadan söyler.
+- **Köy her dönem yenilenir.** Dönemin başladığı günü kullanıcı seçer, örneğin maaş günü. Harcama binaları her dönem 5. seviyede başlar, bütçe harcandıkça yıpranır.
+- **Birikim kalıcıdır.** Banka ve Ejderha Mağarası 1. seviyeden başlar, kullanıcının koyduğu hedefe yaklaştıkça büyür. Dönem değişince sıfırlanmaz.
+- **Köy suçlamaz.** Bütçe aşılınca bina hurdaya döner, ama ejderha bunu yargılamadan söyler ve yeni dönemde bina yenilenir.
+- **Geçmiş kaybolmaz.** Her dönemin köyü, geliri, gideri ve birikimi Geçmiş dönemler sayfasında durur.
 - **Her para hareketi köyde görünür.** Gelirde köylüler çiftlikten bankaya yük taşır, giderde ilgili binaya altın gider, yatırımda keseler dağa çıkar.
 - **Hedefler inşaattır.** Her birikim hedefi bir gemi, kule ya da heykel olarak yükselir. Tamamlanınca havai fişek patlar, ejderha köyün üstünde uçar.
 - **Harita zamanla açılır.** Köyün çevresindeki beş ada bulutların altındadır. Her biri bir güncellemeyle açılabilir.
@@ -53,8 +55,9 @@ Lint, tip denetimi ve testler her PR'da GitHub Actions ile de çalışır.
 | `src/features/goals` | Hedefler ve bütçe | Ortak |
 | `src/features/investments` | Yatırımlar | Rana |
 | `src/features/auth` | Profil: köyün adı, binalar, yedek. Giriş henüz yok | Ortak |
+| `src/features/history` | Geçmiş dönemler | Ortak |
 | `src/engine` | Para özetleri ve köy kuralları | Sena |
-| `src/shared` | Tipler, depolama, veri sağlayıcı, işlem formları, tema, ortak bileşenler | Ortak |
+| `src/shared` | Tipler, depolama, veri sağlayıcı, işlem formları, dönem ve hedef kurulumu, tema, ortak bileşenler | Ortak |
 | `supabase` | Veritabanı | Ortak |
 | `assets/models` | 3D modeller, `tools/models` üretir | Ortak |
 | `assets/images/places` | Modellerin ekranlarda kullanılan resimleri | Ortak |

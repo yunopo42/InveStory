@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { goalProgress } from '@/engine';
+import { goalProgress, neededPerPeriod } from '@/engine';
 import { useFinance } from '@/shared/finance/finance-provider';
 import { goalPicture } from '@/shared/finance/pictures';
 import { newId } from '@/shared/format/id';
@@ -26,7 +26,7 @@ const directionOptions = [
 ] as const;
 
 export function ContributionForm({ goals, goalId, onClose }: ContributionFormProps) {
-  const { today, records, summary, save } = useFinance();
+  const { today, startDay, records, summary, save } = useFinance();
   const [id] = useState(() => newId('con'));
   const [values, setValues] = useState<ContributionValues>({
     direction: 'add',
@@ -36,7 +36,8 @@ export function ContributionForm({ goals, goalId, onClose }: ContributionFormPro
   const [errors, setErrors] = useState<Errors<ContributionValues>>({});
 
   const goal = goals.find((item) => item.id === values.goalId) ?? goals[0];
-  const progress = goalProgress(goal, records?.contributions ?? [], today);
+  const progress = goalProgress(goal, records?.contributions ?? []);
+  const perPeriodKurus = neededPerPeriod(goal, progress, today, startDay);
 
   const change = (next: Partial<ContributionValues>) => {
     setValues((current) => ({ ...current, ...next }));
@@ -56,7 +57,7 @@ export function ContributionForm({ goals, goalId, onClose }: ContributionFormPro
   return (
     <FormSheet
       title="Para ayır"
-      picture={goalPicture(goal, records?.contributions ?? [], today)}
+      picture={goalPicture(goal, records?.contributions ?? [])}
       onSubmit={submit}
       onClose={onClose}>
       <ThemedText type="small" themeColor="textSecondary">
@@ -85,9 +86,9 @@ export function ContributionForm({ goals, goalId, onClose }: ContributionFormPro
         onChangeText={(amount) => change({ amount })}
         error={errors.amount}
         hint={
-          progress.monthlyKurus === null
+          perPeriodKurus === null
             ? `${goal.title}: ${formatTl(progress.savedKurus)} birikti, ${formatTl(progress.remainingKurus)} kaldı.`
-            : `${goal.title}: zamanında yetişmek için ayda ${formatTl(progress.monthlyKurus)} gerekiyor.`
+            : `${goal.title}: zamanında yetişmek için her dönem ${formatTl(perPeriodKurus)} gerekiyor.`
         }
       />
     </FormSheet>

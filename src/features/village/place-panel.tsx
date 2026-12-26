@@ -7,6 +7,7 @@ import { Spacing } from '@/shared/theme/theme';
 import { Card } from '@/shared/ui/card';
 import { Icon } from '@/shared/ui/icon';
 import { LevelGems } from '@/shared/ui/level-gems';
+import { Stars } from '@/shared/ui/stars';
 import { ThemedText } from '@/shared/ui/themed-text';
 import { Thumbnail } from '@/shared/ui/thumbnail';
 
@@ -17,12 +18,14 @@ interface PlacePanelProps {
   meaning: string;
   picture?: Picture;
   level?: number;
+  /** Tamamlanan hedef sayısı. */
+  stars?: number;
   onClose: () => void;
   children: ReactNode;
 }
 
 /** Köyde dokunulan yerin kartı. */
-export function PlacePanel({ title, meaning, picture, level, onClose, children }: PlacePanelProps) {
+export function PlacePanel({ title, meaning, picture, level, stars = 0, onClose, children }: PlacePanelProps) {
   return (
     <Animated.View key={title} entering={FadeInDown.duration(240)}>
       <Card style={styles.card} accessibilityLiveRegion="polite">
@@ -38,6 +41,7 @@ export function PlacePanel({ title, meaning, picture, level, onClose, children }
             {level !== undefined && (
               <View style={styles.levels}>
                 <LevelGems level={level} />
+                <Stars count={stars} />
               </View>
             )}
           </View>
@@ -84,6 +88,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   levels: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
     paddingLeft: Spacing.half,
     paddingVertical: Spacing.one,
   },

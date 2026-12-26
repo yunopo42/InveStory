@@ -1,6 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { calculateVillage } from '@/engine';
 import { mockTransactions } from '@/shared/mock';
 import { storage } from '@/shared/storage';
 
@@ -14,7 +13,7 @@ beforeEach(() => AsyncStorage.clear());
 
 test('kayıt yokken boş liste ve null döner', async () => {
   expect(await storage.transactions.list()).toEqual([]);
-  expect(await storage.village.get()).toBeNull();
+  expect(await storage.preferences.get()).toBeNull();
 });
 
 test('aynı anda kaydedilen işlemlerin ikisi de saklanır', async () => {
@@ -39,19 +38,11 @@ test('işlemi siler', async () => {
   expect(await storage.transactions.list()).toEqual([second]);
 });
 
-test('köyü saklar', async () => {
-  const village = calculateVillage({
-    accounts: [],
-    transactions: mockTransactions,
-    transfers: [],
-    budgets: [],
-    investments: [],
-    goals: [],
-    contributions: [],
-    previousVillage: null,
-    now: '2026-12-25T12:00:00.000Z',
-  });
-  await storage.village.set(village);
+test('yalnızca verilen listeleri değiştirir', async () => {
+  const budgets = [{ id: 'b', category: 'market' as const, limitKurus: 100, month: '2026-12' }];
+  await storage.transactions.save(first);
+  await storage.replace({ budgets });
 
-  expect(await storage.village.get()).toEqual(village);
+  expect(await storage.budgets.list()).toEqual(budgets);
+  expect(await storage.transactions.list()).toEqual([first]);
 });

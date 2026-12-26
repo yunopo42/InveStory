@@ -13,8 +13,8 @@ Yatırımlar bir ejderhanın inindeki hazine olarak görünür.
 |---|---|---|---|---|---|
 | Boy | 1 | 2 | 3 | 4 | 5 |
 
-- Ejderhanın seviyesi köydeki yatırım binasıyla aynıdır. Motor bunu kaç farklı yatırım türü olduğuna göre verir; yatırılan tutar ve bugünkü değer etkilemez.
-- Yatırım silinince yığın küçülür, kazanılan seviye geri düşmez.
+- Ejderha Mağarası'nın seviyesi yatırım hedefine göre artar (`src/engine/README.md`). Ölçü yatırılan tutardır, bugünkü değer etkilemez.
+- Yatırım silinince yığın küçülür, hedefe alınan yol da kısalır.
 - Yatırım yoksa in boştur ve ejderha uyur.
 
 ## Bugünkü değer

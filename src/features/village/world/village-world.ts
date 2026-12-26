@@ -7,6 +7,7 @@ import {
   goalModels,
   islandModel,
   lifeModel,
+  newBuildingModels,
   regionModels,
   villagerModel,
 } from '@/assets/models/manifest';
@@ -125,7 +126,8 @@ export class VillageWorld {
     for (const place of buildingPlaces) {
       const { level, status } = buildings[place.id];
       const hasFlag = !['castle', 'bank', 'treasury', 'investment', 'farm'].includes(place.id);
-      this.setStructure(place, buildingModels[place.id][level], hasFlag ? status : null);
+      const unplanned = status === 'no-budget' ? newBuildingModels[place.id] : undefined;
+      this.setStructure(place, unplanned ?? buildingModels[place.id][level], hasFlag ? status : null);
     }
     this.farmLevel = buildings.farm.level;
     this.surroundings?.setFarmLevel(this.farmLevel);

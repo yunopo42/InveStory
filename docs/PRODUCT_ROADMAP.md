@@ -17,14 +17,16 @@ Her adım çalışan bir uygulama bırakır. İşaretli maddeler kodda vardır v
 
 - [x] Gelir ve gider: ekleme, düzenleme, silme
 - [x] Hesaplar ve hesaplar arası transfer
-- [x] Aylık kategori bütçesi
+- [x] Kategori bütçesi, yenisi konana kadar sürer
 - [x] Birikim hedefi ve hedefe para ekleme
 - [x] Her ekrandan hızlı işlem
 - [x] Döviz yatırımının değeri: miktar ve günlük kur (USD, EUR, GBP)
 - [x] Gram altının değeri: gram ve saatlik gram fiyatı
 - [ ] Tekrarlayan gelir ve gider
 - [ ] Kullanıcının kendi kategorileri
-- [ ] Özel dönemli bütçe
+- [x] Kullanıcının seçtiği günde başlayan dönem
+- [x] Banka ve yatırım hedefi
+- [x] Geçmiş dönemler sayfası
 - [ ] Yatırımda alış ve satış kaydı: adet, birim fiyat, masraf, gerçekleşen kâr
 - [ ] Birden fazla para birimi
 
@@ -32,6 +34,7 @@ Her adım çalışan bir uygulama bırakır. İşaretli maddeler kodda vardır v
 
 - [x] Gerçek zamanlı izometrik köy, sürükleme ve yakınlaştırma
 - [x] On bir bina, her birinin beş seviyesi
+- [x] Bütçe harcandıkça yıpranan harcama binaları
 - [x] Binaya dokununca ayrıntı paneli
 - [x] Ejderha ve ruh hâlleri
 - [x] Gelir, gider, yatırım ve birikim olaylarının köyde canlanması
@@ -45,7 +48,7 @@ Her adım çalışan bir uygulama bırakır. İşaretli maddeler kodda vardır v
 
 - [ ] Köy XP'si ve köy seviyesi
 - [ ] Başarımlar
-- [ ] Aylık görevler
+- [ ] Dönemlik görevler
 
 ## Aşama 5: Finansal içgörü
 

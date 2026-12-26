@@ -9,8 +9,11 @@ export type Kurus = number;
 /** Takvim günü, `YYYY-MM-DD`. */
 export type DateString = string;
 
-/** Takvim ayı, `YYYY-MM`. */
-export type MonthString = string;
+/**
+ * Takip döneminin adı: başladığı ay, `YYYY-MM`. Kullanıcı ayın 15'ini seçtiyse `2026-12`,
+ * 15 Aralık - 14 Ocak arasıdır. Günleri `@/engine` içindeki `periodStart` ve `periodEnd` verir.
+ */
+export type PeriodKey = string;
 
 /** ISO 8601 zaman damgası, örneğin `2026-12-23T09:00:00.000Z`. */
 export type Timestamp = string;
@@ -69,12 +72,28 @@ export interface Transfer {
   date: DateString;
 }
 
-/** Bir kategorinin aylık harcama sınırı. */
+/** Bir kategorinin harcama sınırı. Yenisi konana kadar sonraki dönemlerde de geçerlidir. */
 export interface Budget {
   id: string;
   category: TransactionCategory;
   limitKurus: Kurus;
-  month: MonthString;
+  /** Sınırın başladığı dönem. */
+  month: PeriodKey;
+  /** Kullanıcı sınırı bu dönemden başlayarak kaldırdı; `limitKurus` artık geçerli değildir. */
+  ended?: boolean;
+}
+
+/** Hedefi olan, dönem değişince sıfırlanmayan binalar. */
+export type TargetBuildingType = 'bank' | 'investment';
+
+/** Bankada ya da yatırımda ulaşılmak istenen toplam. Son eklenen geçerlidir, öncekiler tamamlanmıştır. */
+export interface SavingsTarget {
+  id: string;
+  building: TargetBuildingType;
+  targetKurus: Kurus;
+  /** Hedef konduğunda orada olan para. İlerleme buradan ölçülür, bina bu yüzden 1. seviyede başlar. */
+  fromKurus: Kurus;
+  since: DateString;
 }
 
 export type InvestmentKind = 'gold' | 'currency' | 'stock' | 'fund' | 'crypto' | 'other';
@@ -180,16 +199,27 @@ export interface BuildingState {
   level: BuildingLevel;
   /** Harcama binası olmayanlarda her zaman `on-track`. */
   status: BudgetStatus;
-  /** Sonraki seviyenin ölçüsü. Son seviyede ya da tek ölçüsü olmayan binada `null`. */
-  next: { current: number; target: number } | null;
+  /**
+   * Seviyeyi belirleyen yüzde: harcama binasında harcanan bütçe (100'ü geçebilir), bankada, yatırımda ve
+   * hazinede hedefe ulaşma, çiftlikte gelirin bütçeyi karşılama oranı. Ölçülemiyorsa ve kalede `null`.
+   */
+  percent: number | null;
+  /** Tamamlanan hedef sayısı. Yalnızca banka ve yatırımda sıfırdan büyük olur. */
+  stars: number;
 }
 
-/** Para ile ilgisi olmayan tercihler. */
+/** Kayıt olmayan seçimler. */
 export interface Preferences {
   /** Boşsa "Köyüm" görünür. */
   villageName: string;
   /** İlk açılıştaki tanıtım izlendi ya da geçildi. */
   tourDone: boolean;
+  /** Dönemin başladığı gün, 1-31. */
+  periodStartDay: number;
+  /** Dönem, hedef ve bütçe kurulumu tamamlandı. */
+  planDone: boolean;
+  /** Kullanıcının köyde en son gördüğü dönemin ilk günü. Yenisi başlayınca haber verilir. */
+  seenPeriodStart: DateString | null;
 }
 
 export type DragonMood = 'happy' | 'calm' | 'excited' | 'concerned' | 'tired' | 'celebrating';
@@ -206,5 +236,4 @@ export interface VillageState {
   /** Her bina tam bir kez bulunur. */
   buildings: Record<BuildingType, BuildingState>;
   dragon: DragonState;
-  updatedAt: Timestamp;
 }
