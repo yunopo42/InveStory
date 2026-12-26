@@ -6,6 +6,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bake  # noqa: E402
 import dragon  # noqa: E402
+import drakes  # noqa: E402
 import scenery  # noqa: E402
 import sky  # noqa: E402
 import treasure  # noqa: E402
@@ -32,7 +33,7 @@ def jobs(out):
             todo[f'goal_{kind}_{stage}'] = lambda k=kind, d=draw, n=stage: bake.static_model(
                 f'{out}/goal_{k}_{n}.glb', lambda: d(n), 3.6, 0.2, ground='#4FB4D2' if k == 'ship' else '#8CCB66', shadow=k != 'ship')
     todo['island'] = lambda: bake.static_model(f'{out}/island.glb', scenery.island, longest=0.34, samples=160, shadow=False)
-    todo['dragon'] = lambda: bake.moving_model(f'{out}/dragon.glb', dragon.DRAGON, ratio=0.12)
+    todo['dragon'] = lambda: bake.moving_model(f'{out}/dragon.glb', drakes.YOUNG)
     todo['villager'] = lambda: bake.moving_model(f'{out}/villager.glb', scenery.VILLAGER, together=False)
     todo['clouds'] = lambda: bake.moving_model(f'{out}/clouds.glb', sky.CLOUDS, ratio=0.05, yaw=0, together=False)
     todo['life'] = lambda: bake.moving_model(f'{out}/life.glb', sky.LIFE, together=False)

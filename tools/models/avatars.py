@@ -3,7 +3,7 @@
 Köylü ve ejderhayla aynı yöntem: karakter parça parça çizilir, her karede parçalar eklemlerinden döndürülür.
 Kareler tek resimde yan yana durur, uygulama bunları sırayla gösterir (`src/shared/avatar`).
 
-Noktalar `titan.py` düzenindedir: x yana, f öne, z yukarı; 440 birim bir boydur, ayakların altı sıfırdır.
+Noktalar `curves.py` düzenindedir: x yana, f öne, z yukarı; 440 birim bir boydur, ayakların altı sıfırdır.
 """
 import math
 import os
@@ -17,9 +17,9 @@ from mathutils import Matrix, Vector, noise  # noqa: E402
 import bake  # noqa: E402
 import kit  # noqa: E402
 import portrait  # noqa: E402
+from curves import K, at, ball, lump, mix, paint, shell, spline, surface, tube  # noqa: E402
 from dragon import blob  # noqa: E402
 from kit import mat, mesh  # noqa: E402
-from titan import K, at, ball, lump, mix, paint, shell, spline, surface, tube  # noqa: E402
 
 FRAMES, COLUMNS = 32, 8
 WIDTH, HEIGHT = 420, 560

@@ -5,11 +5,23 @@ import type { BuildingType, GoalStructure, InvestmentKind } from '@/shared/types
  * çeker, bu yüzden ekranlardaki yapılar köydekilerin aynısıdır.
  */
 export interface Picture {
+  /** Tek resim ya da `frames` varsa bütün kareler. */
   source: number;
   /** Resmin eninin köydeki karşılığı (birim). */
   span: number;
   /** Zeminin ortasının resimdeki yeri, yukarıdan aşağıya oran. */
   ground: number;
+  /** Hareketli resmin kareleri. */
+  frames?: Frames;
+}
+
+/** Tek resimde soldan sağa, yukarıdan aşağıya dizilen kareler. */
+export interface Frames {
+  count: number;
+  columns: number;
+  rows: number;
+  /** Hareketin bir turu (ms). */
+  duration: number;
 }
 
 const at =
@@ -145,11 +157,6 @@ export const pilePictures: Record<InvestmentKind, Picture> = {
 export const dragonPictures = {
   awake: at(2.2, 0.72)(require('./dragon_awake.webp')),
   asleep: at(2.2, 0.72)(require('./dragon_asleep.webp')),
-};
-/** Ejderhanın 5. seviyedeki hâli. */
-export const apexDragonPictures = {
-  awake: at(2.25, 0.945)(require('./dragon_apex_awake.webp')),
-  asleep: at(2.25, 0.945)(require('./dragon_apex_asleep.webp')),
 };
 export const dragonFace: number = require('./dragon_face.webp');
 /** Kanat çırpışının 12 karesi, yan yana. */
