@@ -5,6 +5,8 @@ import Animated, { FadeInUp, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { periodStart } from '@/engine';
+import { useAvatar } from '@/shared/avatar/use-avatar';
+import { VillageAvatar } from '@/shared/avatar/village-avatar';
 import { useHideQuickActions } from '@/shared/entry/entry-provider';
 import { useFinance } from '@/shared/finance/finance-provider';
 import { useIntro } from '@/shared/intro/intro-provider';
@@ -47,6 +49,7 @@ export function VillageScreen() {
   const { phase, villageReady } = useIntro();
   const { preferences, update } = usePreferences();
   const villageName = useVillageName();
+  const avatar = useAvatar();
   /** Profil ekranı tanıtımı `?tour=1` ile yeniden başlatır. */
   const { tour: tourAsked } = useLocalSearchParams<{ tour?: string }>();
   const [tourStep, setTourStep] = useState(0);
@@ -74,7 +77,8 @@ export function VillageScreen() {
   const selected = touring
     ? (tourSteps[tourStep] ?? { place: setupPlace }).place
     : (building ?? goal ?? region);
-  useHideQuickActions(focused && (touring || renewed || selected !== null));
+  const cardOpen = touring || renewed || selected !== null;
+  useHideQuickActions(focused && cardOpen);
 
   const list = mapFailed || (listWanted && !touring);
   useEffect(() => {
@@ -136,6 +140,7 @@ export function VillageScreen() {
             <VillageMap
               village={village}
               goals={goals}
+              avatar={avatar?.id ?? null}
               selected={selected}
               onSelect={touring ? ignore : select}
               active={focused}
@@ -153,6 +158,7 @@ export function VillageScreen() {
               <Animated.View entering={FadeInUp.duration(500).delay(700)}>{header}</Animated.View>
             </SafeAreaView>
           )}
+          {!cardOpen && <VillageAvatar />}
         </>
       )}
       {panel && (

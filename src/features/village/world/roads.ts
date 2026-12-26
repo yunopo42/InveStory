@@ -4,6 +4,10 @@ import layout from './layout.json';
 type Point = Pick<GroundPoint, 'x' | 'y'>;
 type Segment = readonly number[];
 
+/** Karakterin arsaya uzaklığı ve arsanın yanından geçerken bıraktığı pay. */
+const FRONT_GAP = 0.08;
+const SIDE_GAP = 0.25;
+
 const same = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -26,6 +30,25 @@ export function doorOf({ x, y, half }: Point & { half: number }): Point {
   const road = nearestRoadPoint({ x, y });
   const inside = (value: number, center: number) => Math.min(center + half, Math.max(center - half, value));
   return { x: inside(road.x, x), y: inside(road.y, y) };
+}
+
+/**
+ * Karakterin bir arsanın önünde durduğu yerden yola çıkışı; ilk nokta durduğu yerdir.
+ * Kameraya bakan kenarda, köşeye yakın durur ki ne kendi binası ne öndeki bina onu örtsün.
+ */
+export function frontOf({ x, y, half }: Point & { half: number }, spot?: Point): Point[] {
+  const at = spot ?? { x: x + half * 0.62, y: y - half - FRONT_GAP };
+  const road = nearestRoadPoint(at);
+  const crosses = Array.from({ length: 11 }, (_, i) => i / 10).some(
+    (k) => Math.abs(at.x + (road.x - at.x) * k - x) < half && Math.abs(at.y + (road.y - at.y) * k - y) < half
+  );
+  return crosses ? [at, { x: x + half + SIDE_GAP, y: at.y }] : [at];
+}
+
+/** Bir arsanın önünden ötekinin önüne yürüyüş. */
+export function findVisit(from: readonly Point[], to: readonly Point[]): Point[] {
+  const middle = findRoute(from[from.length - 1], to[to.length - 1]);
+  return [...from.slice(0, -1), ...middle, ...to.slice(0, -1).reverse()];
 }
 
 /** İki noktanın arasındaki en kısa yol, yollardan ayrılmadan. Uçlar da listededir. */

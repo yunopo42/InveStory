@@ -18,7 +18,7 @@ interface VillageTagsProps extends TagProps {
   goals: readonly GoalPlace[];
 }
 
-export function VillageTags({ village, goals, view, size, onWidth, onSelect }: VillageTagsProps) {
+export function VillageTags({ village, goals, view, occupied, size, onWidth, onSelect }: VillageTagsProps) {
   return (
     <>
       {buildingPlaces.map((place) => {
@@ -37,6 +37,7 @@ export function VillageTags({ village, goals, view, size, onWidth, onSelect }: V
             label={`${name}, ${meaning}, ${missing ?? `seviye ${level}`}${statusLabels[status] ?? ''}`}
             warning={warned ? (budgetColors[status] as 'warning' | 'danger') : undefined}
             view={view}
+            occupied={occupied}
             size={size}
             onWidth={(width) => onWidth(place.id, width)}
             onPress={() => onSelect(place)}
@@ -51,6 +52,7 @@ export function VillageTags({ village, goals, view, size, onWidth, onSelect }: V
           detail={`%${place.percent}`}
           label={`${place.goal.title} hedefi, yüzde ${place.percent} hazır`}
           view={view}
+          occupied={occupied}
           size={size}
           onWidth={(width) => onWidth(place.id, width)}
           onPress={() => onSelect(place)}
@@ -65,6 +67,7 @@ export function VillageTags({ village, goals, view, size, onWidth, onSelect }: V
             name={place.name}
             label={`${place.name}, henüz bulutların altında`}
             view={view}
+            occupied={occupied}
             size={size}
             onWidth={(width) => onWidth(place.id, width)}
             onPress={() => onSelect(place)}

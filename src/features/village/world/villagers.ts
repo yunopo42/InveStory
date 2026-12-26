@@ -4,6 +4,7 @@ import type { GroundPoint } from './camera';
 import type { WorldMaterials } from './materials';
 import { createModel, type MeshPart } from './models';
 import { doorOf, findRoute } from './roads';
+import { routeLength, Walk } from './walk';
 
 /** Köylünün başının üstünde taşıdığı yük; adlar modeldeki parçalarla aynıdır. */
 export type Load = 'gold' | 'goods' | 'wood' | null;
@@ -39,11 +40,8 @@ export function roadHeight({ x, y }: GroundPoint): number {
 
 class Villager {
   readonly body: Group;
-  private route: GroundPoint[] = [];
-  private leg = 0;
-  private walked = 0;
+  private journey: Walk | null = null;
   private wait = 0;
-  private speed = STROLL_SPEED;
   private stride: number;
   private onArrive: (() => void) | undefined;
 
@@ -62,20 +60,17 @@ class Villager {
   }
 
   get idle(): boolean {
-    return this.leg >= this.route.length - 1 && this.wait <= 0;
+    return (this.journey?.done ?? true) && this.wait <= 0;
   }
 
   walk(route: GroundPoint[], options: { speed: number; wait: number; load: Load; onArrive?: () => void }) {
-    this.route = route;
-    this.leg = 0;
-    this.walked = 0;
-    this.speed = options.speed;
+    this.journey = new Walk(route, options.speed);
     this.wait = options.wait;
     this.onArrive = options.onArrive;
     for (const part of this.body.children) {
       if (LOADS.includes(part.name)) part.visible = part.name === options.load;
     }
-    this.place(0);
+    this.place(this.journey);
   }
 
   update(delta: number): void {
@@ -84,42 +79,24 @@ class Villager {
       this.pose(0);
       return;
     }
-    if (this.leg >= this.route.length - 1) return;
-    this.walked += this.speed * delta;
-    let length = this.legLength();
-    while (this.walked >= length) {
-      this.walked -= length;
-      this.leg += 1;
-      if (this.leg >= this.route.length - 1) {
-        this.walked = 0;
-        this.place(0);
-        this.pose(0);
-        const arrived = this.onArrive;
-        this.onArrive = undefined;
-        arrived?.();
-        return;
-      }
-      length = this.legLength();
+    const { journey } = this;
+    if (!journey || journey.done) return;
+    journey.advance(delta);
+    this.place(journey);
+    if (journey.done) {
+      this.pose(0);
+      const arrived = this.onArrive;
+      this.onArrive = undefined;
+      arrived?.();
+      return;
     }
-    this.place(this.walked / length);
-    this.stride += delta * 9 * (this.speed / STROLL_SPEED) ** 0.6;
+    this.stride += delta * 9 * (journey.speed / STROLL_SPEED) ** 0.6;
     this.pose(Math.sin(this.stride) * 0.6);
   }
 
-  private legLength(): number {
-    const from = this.route[this.leg];
-    const to = this.route[this.leg + 1];
-    return Math.hypot(to.x - from.x, to.y - from.y);
-  }
-
-  private place(part: number): void {
-    const from = this.route[this.leg];
-    const to = this.route[this.leg + 1] ?? from;
-    const x = from.x + (to.x - from.x) * part;
-    const y = from.y + (to.y - from.y) * part;
-    this.body.position.set(x, roadHeight({ x, y }) + 0.01, -y);
-    // Model -y yönüne bakar.
-    if (to !== from) this.body.rotation.y = Math.atan2(to.x - from.x, from.y - to.y);
+  private place({ position, heading }: Walk): void {
+    this.body.position.set(position.x, roadHeight(position) + 0.01, -position.y);
+    if (heading !== null) this.body.rotation.y = heading;
   }
 
   private pose(swing: number): void {
@@ -195,11 +172,4 @@ export class Villagers {
   private anyStop(): Walkable {
     return this.stops[Math.floor(this.random() * this.stops.length)];
   }
-}
-
-function routeLength(route: readonly GroundPoint[]): number {
-  return route.reduce(
-    (sum, point, i) => (i === 0 ? 0 : sum + Math.hypot(point.x - route[i - 1].x, point.y - route[i - 1].y)),
-    0
-  );
 }

@@ -2,9 +2,11 @@ import { BufferAttribute, BufferGeometry, Group, MathUtils, Mesh, Raycaster, Vec
 
 import {
   buildingModels,
+  characterModels,
   cloudsModel,
   dragonModel,
   goalModels,
+  heldModel,
   islandModel,
   lifeModel,
   newBuildingModels,
@@ -12,9 +14,9 @@ import {
   villagerModel,
 } from '@/assets/models/manifest';
 import type { VillageEvent } from '@/shared/finance/village-events';
-import type { BudgetStatus, BuildingType, VillageState } from '@/shared/types';
+import type { AvatarId, BudgetStatus, BuildingType, VillageState } from '@/shared/types';
 
-import { unproject, type ScreenPoint, type Size, type View } from './camera';
+import { unproject, type GroundPoint, type ScreenPoint, type Size, type View } from './camera';
 import { HOME } from './cloud-plan';
 import { CloudSea } from './cloud-sea';
 import { DragonActor } from './dragon-actor';
@@ -31,6 +33,7 @@ import {
   type Place,
 } from './places';
 import { regionModelKey, regionPlaces } from './regions';
+import { Resident } from './resident';
 import { Surroundings } from './surroundings';
 import { Villagers, type Load } from './villagers';
 
@@ -58,6 +61,8 @@ export class VillageWorld {
   private goals: readonly GoalPlace[] = [];
   private dragon: DragonActor | null = null;
   private villagers: Villagers | null = null;
+  private readonly resident: Resident;
+  private avatar: AvatarId | null = null;
   private effects: Effects | null = null;
   private clouds: CloudSea | null = null;
   private surroundings: Surroundings | null = null;
@@ -74,7 +79,8 @@ export class VillageWorld {
   /** `still`: kullanıcı cihazda hareketi azaltmışsa köy kıpırdamaz. */
   constructor(private readonly still: boolean) {
     this.marker.visible = false;
-    this.root.add(this.marker);
+    this.resident = new Resident(this.materials, still);
+    this.root.add(this.marker, this.resident.group);
   }
 
   /** Ada, bulutlar, ejderha ve köylüleri yükler. Binalar `setVillage` ile gelir. */
@@ -91,7 +97,7 @@ export class VillageWorld {
     this.dragon.setMood(this.mood);
     this.effects = new Effects(villager, this.materials);
     this.clouds = new CloudSea(clouds, this.materials, this.still);
-    this.root.add(ground, this.dragon.group, this.effects.group, this.clouds.group);
+    this.root.add(ground, this.dragon.group, this.dragon.shadow, this.effects.group, this.clouds.group);
     this.loadRegions();
     if (!this.still) {
       this.villagers = new Villagers(villager, this.materials, buildingPlaces, STROLLERS);
@@ -133,6 +139,33 @@ export class VillageWorld {
     this.surroundings?.setFarmLevel(this.farmLevel);
     this.mood = dragon.mood;
     this.dragon?.setMood(dragon.mood);
+  }
+
+  /** Kullanıcının seçtiği karakter; `null` ise köyde görünmez. */
+  setResident(avatar: AvatarId | null): void {
+    if (avatar === this.avatar) return;
+    this.avatar = avatar;
+    if (!avatar) {
+      this.resident.leave();
+      return;
+    }
+    Promise.all([characterModels[avatar], heldModel].map(loadModel))
+      .then(([person, held]) => {
+        // Beklerken başka karakter seçilmiş olabilir.
+        if (!this.disposed && this.avatar === avatar) this.resident.wear(person, held, this.materials);
+      })
+      // Okunamazsa köy karaktersiz çalışmaya devam eder.
+      .catch(() => {});
+  }
+
+  /** Yoldaki karakterin yeri; evindeyse `null`. */
+  get traveller(): GroundPoint | null {
+    return this.resident.traveller;
+  }
+
+  /** Karakterin önünde durduğu bina; etiketi ona yer açar. */
+  get occupied(): BuildingType | null {
+    return this.resident.standingAt;
   }
 
   setGoals(goals: readonly GoalPlace[]): void {
@@ -187,9 +220,11 @@ export class VillageWorld {
     switch (event.kind) {
       case 'income':
         this.carry('farm', buildingPlace('bank'), ['goods', 'gold', 'goods'], 'coins');
+        if (this.avatar) this.resident.collect();
         break;
       case 'expense':
         this.carry('bank', buildingPlace(event.building), ['gold'], 'coins');
+        if (this.avatar) this.resident.visit(event.building);
         break;
       case 'investment':
         this.carry('bank', buildingPlace('investment'), ['gold', 'gold', 'gold'], 'coins');
@@ -226,6 +261,7 @@ export class VillageWorld {
     this.clouds?.update(step);
     this.surroundings?.update(step);
     this.villagers?.update(step);
+    this.resident.update(step);
     this.dragon?.update(step);
     this.effects?.update(step);
   }

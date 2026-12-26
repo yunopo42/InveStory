@@ -51,6 +51,8 @@ export const perch = {
 export const TAG_MIN_ZOOM = 27;
 /** Etiketin dokunulabilir yarı yüksekliği. */
 const TAG_REACH = 20;
+/** Karakter binanın önündeyken etiketin aşağı kaydığı piksel. */
+export const TAG_ASIDE = 21;
 
 /** Dokunulan isim etiketi. Etiketler binaların üstünde çizildiği için önce onlara bakılır. */
 export function tagUnder<T extends Place>(
@@ -58,14 +60,17 @@ export function tagUnder<T extends Place>(
   places: readonly T[],
   widths: ReadonlyMap<string, number>,
   view: View,
-  size: Size
+  size: Size,
+  /** Karakterin önünde durduğu bina. */
+  occupied: string | null = null
 ): T | null {
   return (
     places.find((place) => {
       if (view.zoom < (place.tagMinZoom ?? TAG_MIN_ZOOM)) return false;
       const { left, top } = project(tagPoint(place), view, size);
       const reach = (widths.get(place.id) ?? 0) / 2;
-      return Math.abs(point.left - left) <= reach && Math.abs(point.top - top) <= TAG_REACH;
+      const middle = place.id === occupied ? top + TAG_ASIDE : top;
+      return Math.abs(point.left - left) <= reach && Math.abs(point.top - middle) <= TAG_REACH;
     }) ?? null
   );
 }

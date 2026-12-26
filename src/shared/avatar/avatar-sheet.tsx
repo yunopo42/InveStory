@@ -16,8 +16,14 @@ import { ThemedView } from '@/shared/ui/themed-view';
 import { AnimatedAvatar } from './animated-avatar';
 import { useAvatar } from './use-avatar';
 
+interface AvatarSheetProps {
+  /** Uygulamanın ilk açılışı: seçince köy açılır. */
+  first?: boolean;
+  onClose: () => void;
+}
+
 /** Karakter seçme sayfası: seçilen karakter üstte hareket eder, altta hepsi sıralanır. */
-export function AvatarSheet({ onClose }: { onClose: () => void }) {
+export function AvatarSheet({ first, onClose }: AvatarSheetProps) {
   const theme = useTheme();
   const { update } = usePreferences();
   const saved = useAvatar();
@@ -26,11 +32,19 @@ export function AvatarSheet({ onClose }: { onClose: () => void }) {
   return (
     <FormSheet
       title="Karakterini seç"
+      submitLabel={first ? 'Başla' : undefined}
+      cancel={first ? { label: 'Sonra seç', onPress: onClose } : undefined}
       onSubmit={async () => {
         await update({ avatar: selected.id });
         return true;
       }}
       onClose={onClose}>
+      {first && (
+        <ThemedText>
+          Köyünde o yaşayacak. Harcama girdiğinde o binaya uğrar, sonra evine döner. İstediğin zaman
+          değiştirebilirsin.
+        </ThemedText>
+      )}
       <ThemedView type="sky" style={styles.stage}>
         <Image source={cloudImages[0]} accessible={false} style={[styles.cloud, styles.leftCloud]} />
         <Image source={cloudImages[1]} accessible={false} style={[styles.cloud, styles.rightCloud]} />

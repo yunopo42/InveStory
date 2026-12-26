@@ -1,4 +1,4 @@
-import type { BuildingLevel, BuildingType, GoalStructure } from '@/shared/types';
+import type { AvatarId, BuildingLevel, BuildingType, GoalStructure } from '@/shared/types';
 
 /**
  * Köyün 3D modelleri. Harcama binalarında 5 sağlam, 1 hurdadır. Dosyaları `tools/models` üretir, elle değiştirilmez.
@@ -134,3 +134,13 @@ export const lifeModel: number = require('./life.glb');
 export const islandModel: number = require('./island.glb');
 export const dragonModel: number = require('./dragon.glb');
 export const villagerModel: number = require('./villager.glb');
+/** Seçilen karakterin köyde yürüyen hâli. */
+export const characterModels: Record<AvatarId, number> = {
+  skater: require('./character_skater.glb'),
+  maker: require('./character_maker.glb'),
+  rambler: require('./character_rambler.glb'),
+  fan: require('./character_fan.glb'),
+  city: require('./character_city.glb'),
+};
+/** Karakterin elinde taşıdıkları ve bindiği at. */
+export const heldModel: number = require('./held.glb');

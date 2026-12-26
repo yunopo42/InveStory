@@ -16,7 +16,7 @@ const names = (file: string) => read(file).map(({ name }) => name);
 test('bütün modeller okunur ve köşeleri dosyanın içinde kalır', () => {
   const files = readdirSync(folder).filter((name) => name.endsWith('.glb'));
 
-  expect(files).toHaveLength(86);
+  expect(files).toHaveLength(92);
   for (const file of files) {
     for (const { positions, colors, indices } of read(file)) {
       expect(colors).toHaveLength(positions.length);
@@ -35,6 +35,10 @@ test('modeller sahnenin beklediği parçaları taşır', () => {
   expect(names('villager.glb')).toEqual(
     expect.arrayContaining(['body', 'leg_l', 'leg_r', 'gold', 'goods', 'wood', 'coin', 'spark'])
   );
+  for (const avatar of ['skater', 'maker', 'rambler', 'fan', 'city']) {
+    expect(names(`character_${avatar}.glb`)).toEqual(['body', 'head', 'leg_l', 'leg_r', 'arm_l', 'arm_r']);
+  }
+  expect(names('held.glb')).toEqual(['basket', 'book', 'bowl', 'sack', 'ticket', 'horse']);
   expect(names('island.glb')).toEqual(expect.arrayContaining(['sea', 'foam', 'body']));
   expect(names('clouds.glb')).toEqual(expect.arrayContaining(['cloud_a', 'cloud_b', 'cloud_c']));
   expect(names('life.glb')).toEqual(

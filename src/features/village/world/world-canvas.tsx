@@ -1,4 +1,5 @@
 import { Canvas, useFrame } from '@react-three/fiber';
+import { useRef } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
 import type { OrthographicCamera } from 'three';
 
@@ -11,11 +12,13 @@ interface WorldCanvasProps {
   rig: CameraRig;
   /** İsim etiketleri kamerayı buradan izler. */
   view: SharedValue<View>;
+  /** Karakterin önünde durduğu bina; etiketi ona yer açar. */
+  occupied: SharedValue<string | null>;
   /** Köy ekranda değilken çizim durur, pil harcanmaz. */
   active: boolean;
 }
 
-export function WorldCanvas({ world, rig, view, active }: WorldCanvasProps) {
+export function WorldCanvas({ world, rig, view, occupied, active }: WorldCanvasProps) {
   return (
     <Canvas
       orthographic
@@ -26,15 +29,17 @@ export function WorldCanvas({ world, rig, view, active }: WorldCanvasProps) {
       dpr={[1, 2]}
       frameloop={active ? 'always' : 'never'}
       camera={CAMERA_RANGE}>
-      <Scene world={world} rig={rig} view={view} />
+      <Scene world={world} rig={rig} view={view} occupied={occupied} />
     </Canvas>
   );
 }
 
-function Scene({ world, rig, view }: Omit<WorldCanvasProps, 'active'>) {
+function Scene({ world, rig, view, occupied }: Omit<WorldCanvasProps, 'active'>) {
+  const lastOccupied = useRef<string | null>(null);
   useFrame(({ camera, scene }, delta) => {
-    rig.update(Math.min(delta, 0.1));
     world.update(delta);
+    rig.follow(world.traveller, Math.min(delta, 0.1));
+    rig.update(Math.min(delta, 0.1));
     const { x, y, zoom } = rig.view;
     scene.background = world.materials.background;
     camera.position.set(x + CAMERA_OFFSET.x, CAMERA_OFFSET.y, -y + CAMERA_OFFSET.z);
@@ -42,6 +47,10 @@ function Scene({ world, rig, view }: Omit<WorldCanvasProps, 'active'>) {
     Object.assign(camera as OrthographicCamera, CAMERA_RANGE, { zoom });
     camera.updateProjectionMatrix();
     view.set({ x, y, zoom });
+    if (world.occupied !== lastOccupied.current) {
+      lastOccupied.current = world.occupied;
+      occupied.set(world.occupied);
+    }
   });
 
   return <primitive object={world.root} dispose={null} />;

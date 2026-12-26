@@ -9,6 +9,7 @@ import dragon  # noqa: E402
 import scenery  # noqa: E402
 import sky  # noqa: E402
 import treasure  # noqa: E402
+import walkers  # noqa: E402
 import wear  # noqa: E402
 from buildings import GROWING, SPENDING  # noqa: E402
 
@@ -34,6 +35,9 @@ def jobs(out):
     todo['island'] = lambda: bake.static_model(f'{out}/island.glb', scenery.island, longest=0.34, samples=160, shadow=False)
     todo['dragon'] = lambda: bake.moving_model(f'{out}/dragon.glb', dragon.DRAGON, ratio=0.12)
     todo['villager'] = lambda: bake.moving_model(f'{out}/villager.glb', scenery.VILLAGER, together=False)
+    for name, parts in walkers.WALKERS.items():
+        todo[f'character_{name}'] = lambda n=name, p=parts: bake.moving_model(f'{out}/character_{n}.glb', p)
+    todo['held'] = lambda: bake.moving_model(f'{out}/held.glb', walkers.HELD, together=False)
     todo['clouds'] = lambda: bake.moving_model(f'{out}/clouds.glb', sky.CLOUDS, ratio=0.05, yaw=0, together=False)
     todo['life'] = lambda: bake.moving_model(f'{out}/life.glb', sky.LIFE, together=False)
     for name, draw in sky.ISLES.items():

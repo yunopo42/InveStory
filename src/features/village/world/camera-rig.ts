@@ -1,4 +1,4 @@
-import { focusOn, pan, startView, zoomAt, type GroundPoint, type ScreenPoint, type Size, type View } from './camera';
+import { focusOn, pan, project, startView, zoomAt, type GroundPoint, type ScreenPoint, type Size, type View } from './camera';
 
 /** Parmak kalkınca kaymanın sönme hızı. */
 const FRICTION = 5;
@@ -9,6 +9,10 @@ const SELECT_ZOOM = 58;
 /** Yarı genişliği bundan büyük yerler (çevredeki adalar) daha uzaktan görünür. */
 const WIDE = { half: 2, zoom: 40 };
 
+/** İzlenen karakter ekranın bu kısmında kaldıkça kamera kıpırdamaz (genişliğin ve yüksekliğin oranı). */
+const COMFORT = { left: 0.18, right: 0.82, top: 0.3, bottom: 0.74 };
+const FOLLOW = 3;
+
 /** Kameranın o anki durumu: sürükleme, kayma ve seçilen yere süzülme. */
 export class CameraRig {
   view: View = { x: 0, y: 0, zoom: 40 };
@@ -18,6 +22,8 @@ export class CameraRig {
   private returnTo: View | null = null;
   private draggedAt = 0;
   private pace = GLIDE;
+  /** Karakter yola çıkmadan önceki görünüm; kullanıcı haritayı oynatınca izleme bırakılır. */
+  private following: { from: View } | 'released' | null = null;
 
   /** `still`: hareket azaltılmışsa kamera süzülmez, doğrudan yerine geçer. */
   constructor(private readonly still: boolean) {}
@@ -44,6 +50,7 @@ export class CameraRig {
 
   drag(left: number, top: number): void {
     this.draggedAt = Date.now();
+    this.stopFollowing();
     this.goal = null;
     this.velocity = { left: 0, top: 0 };
     this.view = pan(this.view, left, top, this.size);
@@ -54,11 +61,13 @@ export class CameraRig {
   }
 
   zoom(factor: number, focus: ScreenPoint): void {
+    this.stopFollowing();
     this.goal = null;
     this.view = zoomAt(this.view, factor, focus, this.size);
   }
 
   focus(point: GroundPoint & { half: number }, lift: number): void {
+    this.stopFollowing();
     // Kamera hâlâ yoldaysa (açılış inişi gibi) yarı yoldaki değil, varacağı görünüm hatırlanır.
     this.returnTo ??= this.goal ?? this.view;
     const zoom = point.half > WIDE.half ? WIDE.zoom : Math.max(this.view.zoom, SELECT_ZOOM);
@@ -69,6 +78,35 @@ export class CameraRig {
   unfocus(): void {
     if (this.returnTo) this.travel({ ...this.view, zoom: this.returnTo.zoom });
     this.returnTo = null;
+  }
+
+  /**
+   * Yoldaki karakter ekranın kenarına yaklaşınca haritayı onunla kaydırır. Karakter evine dönünce
+   * `null` gelir ve kamera baştaki görünümüne süzülür.
+   */
+  follow(point: GroundPoint | null, delta: number): void {
+    if (this.still) return;
+    if (!point) {
+      if (this.following && this.following !== 'released') {
+        this.travel(this.following.from);
+        this.pace = FOLLOW;
+      }
+      this.following = null;
+      return;
+    }
+    if (this.following === 'released' || this.returnTo || this.goal) return;
+    const { width, height } = this.size;
+    const at = project(point, this.view, this.size);
+    const left = beyond(at.left, width * COMFORT.left, width * COMFORT.right);
+    const top = beyond(at.top, height * COMFORT.top, height * COMFORT.bottom);
+    if (left === 0 && top === 0) return;
+    this.following ??= { from: this.view };
+    const part = 1 - Math.exp(-delta * FOLLOW);
+    this.view = pan(this.view, -left * part, -top * part, this.size);
+  }
+
+  private stopFollowing(): void {
+    if (this.following) this.following = 'released';
   }
 
   update(delta: number): void {
@@ -98,4 +136,9 @@ export class CameraRig {
     if (this.still) this.view = view;
     else this.goal = view;
   }
+}
+
+/** Sınırın ne kadar dışında; içindeyse 0. */
+function beyond(value: number, min: number, max: number): number {
+  return value < min ? value - min : Math.max(0, value - max);
 }

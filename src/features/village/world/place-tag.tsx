@@ -1,5 +1,10 @@
 import { Pressable, StyleSheet } from 'react-native';
-import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useDerivedValue,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 
 import { Radius, Spacing } from '@/shared/theme/theme';
 import { useTheme } from '@/shared/theme/use-theme';
@@ -8,7 +13,7 @@ import { ThemedText } from '@/shared/ui/themed-text';
 import { ThemedView } from '@/shared/ui/themed-view';
 
 import { project, type Size, type View } from './camera';
-import { TAG_MIN_ZOOM, tagPoint, type Place } from './places';
+import { TAG_ASIDE, TAG_MIN_ZOOM, tagPoint, type Place } from './places';
 
 /** Etiketin ortalandığı kutu; kısa adlarda kenarları boştur, dokunmayı engellemez. */
 const WIDTH = 210;
@@ -22,6 +27,8 @@ interface PlaceTagProps {
   label: string;
   warning?: 'warning' | 'danger';
   view: SharedValue<View>;
+  /** Karakterin önünde durduğu bina. */
+  occupied: SharedValue<string | null>;
   size: Size;
   /** Etiketin genişliği yazıya göre değişir. */
   onWidth: (width: number) => void;
@@ -29,17 +36,29 @@ interface PlaceTagProps {
 }
 
 /** Binanın önündeki isim levhası. Ekran okuyucu ve klavye için köyün düğmesi de budur. */
-export function PlaceTag({ place, name, detail, label, warning, view, size, onWidth, onPress }: PlaceTagProps) {
+export function PlaceTag({
+  place,
+  name,
+  detail,
+  label,
+  warning,
+  view,
+  occupied,
+  size,
+  onWidth,
+  onPress,
+}: PlaceTagProps) {
   const theme = useTheme();
-  const { x, y, half, tagMinZoom = TAG_MIN_ZOOM } = place;
+  const { id, x, y, half, tagMinZoom = TAG_MIN_ZOOM } = place;
   const { width, height } = size;
 
+  const aside = useDerivedValue(() => withTiming(occupied.get() === id ? TAG_ASIDE : 0));
   const position = useAnimatedStyle(() => {
     const current = view.get();
     const { left, top } = project(tagPoint({ x, y, half }), current, { width, height });
     return {
       opacity: current.zoom < tagMinZoom ? 0 : 1,
-      transform: [{ translateX: left - WIDTH / 2 }, { translateY: top - 13 }],
+      transform: [{ translateX: left - WIDTH / 2 }, { translateY: top - 13 + aside.get() }],
     };
   });
 

@@ -12,7 +12,7 @@ import {
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 import { listenVillageEvents } from '@/shared/finance/village-events';
-import type { VillageState } from '@/shared/types';
+import type { AvatarId, VillageState } from '@/shared/types';
 
 import type { Size, View } from './camera';
 import { CameraRig } from './camera-rig';
@@ -25,6 +25,8 @@ import { WorldCanvas } from './world-canvas';
 interface VillageMapProps {
   village: VillageState;
   goals: readonly GoalPlace[];
+  /** Köyde yaşayan karakter. */
+  avatar: AvatarId | null;
   selected: Place | null;
   /** Boş yere dokununca `null`. */
   onSelect: (place: Place | null) => void;
@@ -45,6 +47,8 @@ interface VillageMapProps {
 /** İsim etiketlerini çizen bileşenin haritadan aldıkları. */
 export interface TagProps {
   view: SharedValue<View>;
+  /** Karakterin önünde durduğu bina. */
+  occupied: SharedValue<string | null>;
   size: Size;
   onWidth: (id: string, width: number) => void;
   onSelect: (place: Place) => void;
@@ -54,6 +58,7 @@ export interface TagProps {
 export function VillageMap({
   village,
   goals,
+  avatar,
   selected,
   onSelect,
   active,
@@ -71,6 +76,7 @@ export function VillageMap({
   const [ready, setReady] = useState(false);
   const [entered, setEntered] = useState(false);
   const view = useSharedValue<View>(rig.view);
+  const occupied = useSharedValue<string | null>(null);
   const [tagWidths] = useState(() => new Map<string, number>());
   const area = useRef<ComponentRef<typeof NativeView>>(null);
   useBrowserInput(area, rig);
@@ -79,6 +85,7 @@ export function VillageMap({
   // Hedefler önce: gemi, köyün geri kalanından alçakta durur.
   useEffect(() => world.setGoals(goals), [world, goals]);
   useEffect(() => world.setVillage(village), [world, village]);
+  useEffect(() => world.setResident(avatar), [world, avatar]);
 
   useEffect(() => {
     world
@@ -125,7 +132,8 @@ export function VillageMap({
     (left: number, top: number) => {
       if (!size) return;
       const point = { left, top };
-      const tag = tagUnder(point, [...buildingPlaces, ...goals, ...regionPlaces], tagWidths, rig.view, size);
+      const places = [...buildingPlaces, ...goals, ...regionPlaces];
+      const tag = tagUnder(point, places, tagWidths, rig.view, size, world.occupied);
       onSelect(tag ?? world.pick(point, rig.view, size));
     },
     [size, goals, tagWidths, world, rig, onSelect]
@@ -167,13 +175,13 @@ export function VillageMap({
           }}>
           {size && (
             <NativeView style={styles.canvas}>
-              <WorldCanvas world={world} rig={rig} view={view} active={active} />
+              <WorldCanvas world={world} rig={rig} view={view} occupied={occupied} active={active} />
             </NativeView>
           )}
           {/* Etiketler de hareket alanının içinde: üstlerinden başlayan sürükleme köyü kaydırır. */}
           {size && (
             <NativeView style={[StyleSheet.absoluteFill, styles.overlay]}>
-              {children({ view, size, onWidth: setTagWidth, onSelect: selectTag })}
+              {children({ view, occupied, size, onWidth: setTagWidth, onSelect: selectTag })}
             </NativeView>
           )}
         </NativeView>
