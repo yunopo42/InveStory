@@ -63,6 +63,17 @@ Her adım çalışan bir uygulama bırakır. İşaretli maddeler kodda vardır v
 - [ ] iOS denemesi
 - [ ] Güvenlik ve performans incelemesi
 
+## Sonra eklenecekler
+
+Aşaması henüz belli olmayan fikirler. Sırası gelince ilgili aşamaya taşınır.
+
+- [ ] **Ay döngüsünü kişinin seçmesi.** Kullanıcı ayının hangi gün başlayacağını maaş gününe ya da kredi kartı ekstresine göre seçer: 15'inden 15'ine, 25'inden 25'ine gibi. Seçmezse normal takvim ayı geçerlidir.
+  - Dönem başladığı ayın adını alır, tarihleri yanında yazar: "Ekim · 15 Ekim – 14 Kasım". Böylece takip yine ay ay yapılır.
+  - Seçilen gün o ayda yoksa ayın son günü sayılır.
+  - Bütçe, cüzdandaki aylık özet ve bina seviyeleri de bu döneme göre hesaplanmalıdır.
+- [ ] **Tasarruf aktarma ekranı.** Bütçeden artan para yatırıma ya da bütçesini aşan kategoriye aktarılır. Hesabı motorda hazır (`transferSavings`), ekranı yok.
+- [ ] **Yıl sonu özeti.** Geçmiş aylar cüzdanda tek tek görülebiliyor; yılın tamamını gösteren bir özet yok.
+
 ## Bilerek ertelenenler
 
 - **Canlı piyasa fiyatı.** Döviz günlük kurla (Frankfurter), gram altın saatte bir alınan fiyatla (Truncgil Finans) hesaplanır; ikisi de anlık değildir. Çeyrek ve bilezik gibi altınlar, hisse, fon ve kripto için güvenilir ve lisanslı bir kaynak seçilene kadar değerleri kullanıcı girer, ekran bunun elle girildiğini yazar.
