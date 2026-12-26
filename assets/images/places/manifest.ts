@@ -136,6 +136,11 @@ export const dragonPictures = {
   awake: at(2.2, 0.72)(require('./dragon_awake.webp')),
   asleep: at(2.2, 0.72)(require('./dragon_asleep.webp')),
 };
+/** Ejderhanın 5. seviyedeki hâli. */
+export const apexDragonPictures = {
+  awake: at(2.4, 0.92)(require('./dragon_apex_awake.webp')),
+  asleep: at(2.4, 0.92)(require('./dragon_apex_asleep.webp')),
+};
 export const dragonFace: number = require('./dragon_face.webp');
 /** Kanat çırpışının 12 karesi, yan yana. */
 export const dragonFlight: { source: number; frames: number } = {

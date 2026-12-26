@@ -14,6 +14,7 @@ Yatırımlar bir ejderhanın inindeki hazine olarak görünür.
 | Boy | 1 | 2 | 3 | 4 | 5 |
 
 - Ejderhanın seviyesi köydeki yatırım binasıyla aynıdır. Motor bunu kaç farklı yatırım türü olduğuna göre verir; yatırılan tutar ve bugünkü değer etkilemez.
+- 5. seviyede ejderha zirve hâline dönüşür. Şimdilik yalnızca bu ekranda; köydeki ejderha ve mağaranın resmi değişmez.
 - Yatırım silinince yığın küçülür, kazanılan seviye geri düşmez.
 - Yatırım yoksa in boştur ve ejderha uyur.
 

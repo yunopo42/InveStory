@@ -8,6 +8,7 @@ import bake  # noqa: E402
 import dragon  # noqa: E402
 import scenery  # noqa: E402
 import sky  # noqa: E402
+import titan  # noqa: E402
 import treasure  # noqa: E402
 from buildings import BUILDINGS  # noqa: E402
 
@@ -33,6 +34,7 @@ def jobs(out):
         todo[f'isle_{name}'] = lambda n=name, d=draw: bake.static_model(f'{out}/isle_{n}.glb', d, longest=0.4, samples=128, shadow=False)
     todo['base'] = lambda: bake.static_model(f'{out}/base.glb', sky.base, longest=0.3, shadow=False)
     # Resimler için, uygulamaya konmaz (bkz. README.md)
+    todo['titan'] = lambda: bake.moving_model(f'{out}/titan.glb', titan.TITAN, ratio=0.13)
     for kind, draw in treasure.PILES.items():
         todo[f'pile_{kind}'] = lambda k=kind, d=draw: bake.static_model(f'{out}/pile_{k}.glb', d, 3.4, 0.2, ground='#6A5B8C')
     return todo

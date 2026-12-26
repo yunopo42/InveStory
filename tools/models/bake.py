@@ -281,12 +281,13 @@ def moving_model(path, parts, samples=192, ratio=1.0, yaw=45.0, together=True):
         new = [o for o in bpy.data.objects if o not in before]
         for o in new:
             if any(m.type == 'REMESH' for m in o.modifiers):
-                o.modifiers.new('d', 'DECIMATE').ratio = ratio
+                o.modifiers.new('d', 'DECIMATE').ratio = o.get('ratio', ratio)
         o = join(new, name)
         bm = bmesh.new()
         bm.from_mesh(o.data)
         bmesh.ops.triangulate(bm, faces=bm.faces)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        ready = bm.faces.layers.bool.get('oriented')  # yönü çizilirken belirlenmiş yüzler
+        bmesh.ops.recalc_face_normals(bm, faces=[f for f in bm.faces if not (ready and f[ready])])
         bm.to_mesh(o.data)
         bm.free()
         o.data.transform(Matrix.Rotation(math.radians(yaw), 4, 'Z'))
