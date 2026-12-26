@@ -208,6 +208,9 @@ export interface BuildingState {
   stars: number;
 }
 
+/** Seçilebilen karakterler. Resimleri `assets/images/avatars` altındadır. */
+export type AvatarId = 'skater' | 'maker' | 'rambler' | 'fan' | 'city';
+
 /** Kayıt olmayan seçimler. */
 export interface Preferences {
   /** Boşsa "Köyüm" görünür. */
@@ -220,6 +223,8 @@ export interface Preferences {
   planDone: boolean;
   /** Kullanıcının köyde en son gördüğü dönemin ilk günü. Yenisi başlayınca haber verilir. */
   seenPeriodStart: DateString | null;
+  /** Seçilmemişse `null`. */
+  avatar: AvatarId | null;
 }
 
 export type DragonMood = 'happy' | 'calm' | 'excited' | 'concerned' | 'tired' | 'celebrating';
