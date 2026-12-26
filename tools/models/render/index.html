@@ -34,19 +34,14 @@
     return scene;
   }
 
-  /** `wings` 0 kapalı, 1 açık; `flap` kanat açısı. `DragonActor` ile aynı duruş. Zirve ejderhası uyurken ağzını kapatır, ateşi söner. */
-  async function dragon({ name = 'dragon', wings = 1, flap = 0, tiltHead = 0, asleep = false, lift = 0, scale = 1, turn = Math.PI / 4 } = {}) {
-    const body = await model(name);
+  /** `wings` 0 kapalı, 1 açık; `flap` kanat açısı. `DragonActor` ile aynı duruş. */
+  async function dragon({ wings = 1, flap = 0, tiltHead = 0, asleep = false, lift = 0, scale = 1, turn = Math.PI / 4 } = {}) {
+    const body = await model('dragon');
     const part = (name) => body.getObjectByName(name);
     const fold = (1 - wings) * 0.85;
     part('wing_l').rotation.set(0, -fold * 0.9, fold * 0.55 - flap);
     part('wing_r').rotation.set(0, fold * 0.9, -fold * 0.55 + flap);
     for (const name of ['head', 'eyes_open', 'eyes_closed']) part(name).rotation.x = tiltHead;
-    if (part('jaw')) {
-      part('jaw').rotation.x = tiltHead - (asleep ? 0.6 : 0);
-      part('fire').rotation.x = tiltHead;
-      part('fire').visible = !asleep;
-    }
     part('eyes_open').visible = !asleep;
     part('eyes_closed').visible = asleep;
     body.rotation.y = turn;
@@ -124,11 +119,6 @@
       const lift = -Math.cos((i / 12) * Math.PI * 2) * 0.03;
       await shoot(`frames/fly_${String(i).padStart(2, '0')}.png`, [await dragon({ flap, lift, tiltHead: -0.06 })], { span: 2.3, size: 320, ground: 0.7, type: 'image/png' });
     }
-  }
-  if (on('apex')) {
-    const view = { span: 2.4, size: 768, ground: 0.92 };
-    await shoot('places/dragon_apex_awake.webp', [await dragon({ name: 'titan' })], view);
-    await shoot('places/dragon_apex_asleep.webp', [await dragon({ name: 'titan', wings: 0.05, tiltHead: 0.32, asleep: true })], view);
   }
   if (on('icon')) {
     const crest = async () => [

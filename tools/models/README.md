@@ -19,7 +19,7 @@ Modeller `bpy` 5.3 ile üretildi.
 # Bir ya da birkaç model
 .venv/Scripts/python tools/models/build.py assets/models market castle_lv5
 
-# Hepsi (uygulamadaki 80 dosya ve yalnızca resmi kullanılan 8 dosya, uzun sürer)
+# Hepsi (uygulamadaki 80 dosya ve yalnızca resmi kullanılan 7 dosya, uzun sürer)
 .venv/Scripts/python tools/models/build.py GEÇİCİ
 ```
 
@@ -28,7 +28,7 @@ Modeller `bpy` 5.3 ile üretildi.
 - `buildings.py`: on bir binanın beş seviyesi
 - `scenery.py`: ada, köylü ve hedef inşaatları
 - `dragon.py`: ejderha, mağarası ve altın heykeli
-- `titan.py`: ejderhanın 5. seviyedeki hâli (zirve ejderhası)
+- `titan.py`: ejderhanın 5. seviyedeki hâli (zirve ejderhası), `portrait.py`: onun resimlerini çeker
 - `sky.py`: bulutlar, martı, tekne, değirmen, çevredeki adalar ve ekranlardaki uçan ada
 - `treasure.py`: yatırım yığınları
 - `parts.py`: pencere, çatı, fıçı, fener gibi ortak parçalar
@@ -43,7 +43,7 @@ Arsaların ve yolların yeri `src/features/village/world/layout.json` dosyasınd
 Uygulama bazı parçaları adından tanır, bu adları değiştirme:
 
 - Bina: `body`, `glass` ve `lamp` (gece yanar), `flag` (bütçe durumunun rengini alır), `shadow`
-- Ejderha: `body`, `head`, `tail`, `wing_l`, `wing_r`, `eyes_open`, `eyes_closed`; zirve ejderhasında ayrıca `jaw` (alt çene) ve `fire` (ağzındaki ateş), ikisi de başla birlikte döner
+- Ejderha: `body`, `head`, `tail`, `wing_l`, `wing_r`, `eyes_open`, `eyes_closed`
 - Köylü: `body`, `head`, `hat`, `leg_l`, `leg_r`, taşıdığı yükler `gold`, `goods`, `wood`; aynı dosyada altın ve havai fişek için `coin`, `spark`
 - Bacalı bina: dumanın çıktığı nokta `smoke`
 - Bulutlar: `cloud_a`, `cloud_b`, `cloud_c`
@@ -58,10 +58,12 @@ Cüzdan, Yatırımlar, Hedefler ve Profil ekranlarındaki binalar, köydeki mode
 # Bütün modeller geçici bir klasöre, resimleri ÇIKTI klasörüne yazılır
 .venv/Scripts/python tools/models/build.py GEÇİCİ
 node tools/models/render/render.mjs GEÇİCİ ÇIKTI places
-
-# Yalnızca zirve ejderhası
-.venv/Scripts/python tools/models/build.py GEÇİCİ titan
-node tools/models/render/render.mjs GEÇİCİ ÇIKTI apex
 ```
 
-Resimleri görünmez bir Chrome çeker; başka yerdeyse yolunu `CHROME` ortam değişkeniyle ver. Kullanılan resimler `assets/images/places` içindedir ve `manifest.ts` üzerinden okunur. Yığınların, uçan adanın ve zirve ejderhasının modeli (`pile_*`, `base`, `titan`) uygulamaya konmaz, yalnızca resmi kullanılır; `assets/models` içine kopyalama.
+Resimleri görünmez bir Chrome çeker; başka yerdeyse yolunu `CHROME` ortam değişkeniyle ver. Kullanılan resimler `assets/images/places` içindedir ve `manifest.ts` üzerinden okunur. Yığınların ve uçan adanın modeli (`pile_*`, `base`) uygulamaya konmaz, yalnızca resmi kullanılır; `assets/models` içine kopyalama.
+
+Zirve ejderhasının `.glb` dosyası yoktur. Köyde kullanılmadığı için ayrıntılı kurulur ve 1920x1920 resimleri doğrudan Blender'da çizilir:
+
+```bash
+.venv/Scripts/python tools/models/portrait.py assets/images/places
+```

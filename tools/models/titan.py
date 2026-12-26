@@ -1,25 +1,27 @@
 """Zirve ejderhası: ejderhanın 5. seviyedeki hâli ("Pafta 5: Zirve Hali" çizimi).
 
+Yalnızca resmi kullanılır (`portrait.py`), bu yüzden öteki modeller gibi hafif değil, yakından bakılacak kadar ayrıntılıdır.
+
 Ölçüler paftadan okunmuştur. Noktalar (x, f, z) biçimindedir: x yana, f öne, z yukarı; birim
 paftadaki pikseldir, ayakların altı sıfırdır. `K` bunu köyün birimine çevirir.
 """
 import math
 import random
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Vector, noise
 from mathutils.bvhtree import BVHTree
 import kit
-from kit import apply, ball, mat, mesh
+from kit import apply, mat, mesh
 from dragon import blob
 
 K = 1 / 440
 
 # Gökyüzünün mavisi renkleri soğuttuğu için hepsi paftadakinden biraz sıcak seçildi.
-SKIN = ('#74221C', '#9C3128', '#B8472F')
-PLATE = ('#852A28', '#A63A33', '#96322E')
-RIDGE = '#B44A3A'
-BONE = '#8E302C'
-MEMBRANE = ('#7A2A28', '#BF4E3C', '#DA6C4A')
+SKIN = ('#5C1A17', '#80251F', '#9C3827')
+PLATE = ('#6A2021', '#8C2E2A', '#7A2627')
+RIDGE = '#983A2F'
+BONE = '#742528'
+MEMBRANE = ('#5A1D20', '#96392F', '#B9563F')
 CHEST = ('#D9A45E', '#EDC181', '#B47F44')
 HORN, HORN_RING, HORN_TIP = '#B8986A', '#8E6F48', '#F0DCAC'
 LAVA = '#FF7A24'
@@ -51,13 +53,29 @@ def skin(colors=SKIN, scale=9.0):
         links.new(where.outputs['Position'], noise.inputs['Vector'])
         links.new(noise.outputs[0], ramp.inputs[0])
         links.new(ramp.outputs[0], shade.inputs['Base Color'])
+        roughen(m, 95, 0.32)
         kit._materials[key] = m
     return kit._materials[key]
 
 
-def painted():
-    """Rengini köşelerdeki `tint` boyasından alan malzeme (kanat zarı)."""
-    key = 'painted'
+def roughen(m, scale, depth):
+    """Yüzeye ince pul dokusu kabartır."""
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    where, cells, limit, bump = (nodes.new(f'ShaderNode{n}') for n in ('NewGeometry', 'TexVoronoi', 'MapRange', 'Bump'))
+    cells.feature = 'DISTANCE_TO_EDGE'
+    cells.inputs['Scale'].default_value = scale
+    limit.inputs['From Max'].default_value = 0.22
+    bump.inputs['Strength'].default_value = depth
+    bump.inputs['Distance'].default_value = 0.004
+    links.new(where.outputs['Position'], cells.inputs['Vector'])
+    links.new(cells.outputs['Distance'], limit.inputs['Value'])
+    links.new(limit.outputs[0], bump.inputs['Height'])
+    links.new(bump.outputs[0], nodes['Principled BSDF'].inputs['Normal'])
+
+
+def painted(rough=0.7):
+    """Rengini köşelerdeki `tint` boyasından alan malzeme (pullar, boynuzlar, kanat zarı)."""
+    key = ('painted', rough)
     if key not in kit._materials:
         m = bpy.data.materials.new('m')
         m['group'] = 'body'
@@ -65,8 +83,44 @@ def painted():
         tint = m.node_tree.nodes.new('ShaderNodeAttribute')
         tint.attribute_name = 'tint'
         shade = m.node_tree.nodes['Principled BSDF']
-        shade.inputs['Roughness'].default_value = 0.7
+        shade.inputs['Roughness'].default_value = rough
         m.node_tree.links.new(tint.outputs['Color'], shade.inputs['Base Color'])
+        kit._materials[key] = m
+    return kit._materials[key]
+
+
+def color_of(material):
+    return material.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value[:3]
+
+
+def ball(x, y, z, r, material, scale=(1, 1, 1), detail=3, rot=(0, 0, 0)):
+    return kit.ball(x, y, z, r, material, scale, detail + 2, rot=rot)
+
+
+def flame(color, edge, glow):
+    """Kenarına doğru koyulaşıp saydamlaşan ateş."""
+    key = ('flame', color, edge, glow)
+    if key not in kit._materials:
+        m = bpy.data.materials.new('m')
+        m.use_nodes = True
+        nodes, links = m.node_tree.nodes, m.node_tree.links
+        nodes.clear()
+        facing, ramp = nodes.new('ShaderNodeLayerWeight'), nodes.new('ShaderNodeValToRGB')
+        light, clear, both = nodes.new('ShaderNodeEmission'), nodes.new('ShaderNodeBsdfTransparent'), nodes.new('ShaderNodeMixShader')
+        fade, out = nodes.new('ShaderNodeMath'), nodes.new('ShaderNodeOutputMaterial')
+        facing.inputs['Blend'].default_value = 0.35
+        ramp.color_ramp.elements[0].color = (*kit._srgb(color), 1)
+        ramp.color_ramp.elements[1].color = (*kit._srgb(edge), 1)
+        light.inputs['Strength'].default_value = glow
+        fade.operation = 'POWER'
+        fade.inputs[1].default_value = 1.6
+        links.new(facing.outputs['Facing'], ramp.inputs[0])
+        links.new(facing.outputs['Facing'], fade.inputs[0])
+        links.new(ramp.outputs[0], light.inputs['Color'])
+        links.new(fade.outputs[0], both.inputs[0])
+        links.new(light.outputs[0], both.inputs[1])
+        links.new(clear.outputs[0], both.inputs[2])
+        links.new(both.outputs[0], out.inputs['Surface'])
         kit._materials[key] = m
     return kit._materials[key]
 
@@ -93,34 +147,37 @@ def spline(points, steps):
 
 def tube(points, material, sides=6, steps=3, tip=None, tip_from=0.55, rings=None):
     """(x, f, z, yarıçap) noktalarından geçen, ucu sivri boru. `tip`: ucunun, `rings`: aradaki halkaların malzemesi."""
+    bands = (len(points) - 1) * steps
+    sides, steps = max(16, sides * 3), steps * (6 if rings else 4)
     path = spline(points, steps)
     centers = [at(*p[:3]) for p in path]
-    verts, faces, marks = [], [], []
+    verts, faces, tint = [], [], []
     ahead = (centers[1] - centers[0]).normalized()
     side = ahead.orthogonal().normalized()
     last = len(path) - 1
+    if tip:
+        base, end, band = color_of(material), color_of(tip), color_of(rings) if rings else None
     for i, center in enumerate(centers):
         ahead = (centers[min(i + 1, last)] - centers[max(i - 1, 0)]).normalized()
         side = (side - ahead * side.dot(ahead)).normalized()
         up = ahead.cross(side)
-        r = max(path[i][3], 0.15) * K * (1 if not rings or i == last else 1.05 if i % 2 else 0.95)
+        t = i / last
+        wave = math.cos(math.pi * t * bands)
+        r = max(path[i][3], 0.15) * K * (1 if not rings or i == last else 1 - 0.05 * wave)
         for j in range(sides):
             a = math.tau * j / sides
             verts.append(center + side * (r * math.cos(a)) + up * (r * math.sin(a)))
+        if tip:
+            color = mix(base, band, 0.5 + wave * 0.9) if rings else base
+            tint += [mix(color, end, (t - tip_from) / 0.12 + 0.5)] * sides
     for i in range(last):
         for j in range(sides):
             k = (j + 1) % sides
             faces.append((i * sides + j, i * sides + k, (i + 1) * sides + k, (i + 1) * sides + j))
-            marks.append(i / last)
     faces += [tuple(range(sides))[::-1], tuple(last * sides + j for j in range(sides))]
-    marks += [0, 1]
-    o = mesh(verts, faces, material, smooth=True)
+    o = mesh(verts, faces, painted(0.42) if tip else material, smooth=True)
     if tip:
-        o.data.materials.append(tip)
-        if rings:
-            o.data.materials.append(rings)
-        for p, m in zip(o.data.polygons, marks):
-            p.material_index = 1 if m >= tip_from else 2 if rings and round(m * last) % 2 else 0
+        paint(o, tint)
     return o
 
 
@@ -131,7 +188,7 @@ def spike(base, tip, r, bend=(0, 0, 0), sides=5, tip_from=0.4):
 
 
 def claw(base, middle, tip, r):
-    tube([(*base, r), (*middle, r * 0.82), (*tip, 0.2)], mat(HORN, 0.45), 6, 2, mat(HORN_TIP, 0.4), 0.5)
+    tube([(*base, r), (*middle, r * 0.7), (*tip, 0.2)], mat(HORN, 0.45), 6, 2, mat(HORN_TIP, 0.4), 0.5)
 
 
 def limb(points, steps=5, flat=(1, 1, 1)):
@@ -156,42 +213,62 @@ def surface(o):
     return tree
 
 
-def patch(verts, faces, material, out, smooth=False):
-    """Açık yüzey parçası; yüzleri `out` yönüne çevrilir. `bake` bu işareti görünce yönlerine dokunmaz."""
-    def turned(face):
-        p, q, r = (verts[i] for i in face[:3])
-        return face if (q - p).cross(r - p).dot(out) > 0 else face[::-1]
+def paint(o, tint):
+    """Köşelerin rengi; `painted` malzemesi bunu okur."""
+    layer = o.data.color_attributes.new('tint', 'FLOAT_COLOR', 'POINT')
+    layer.data.foreach_set('color', [v for color in tint for v in (*color, 1)])
 
-    o = mesh(verts, [turned(f) for f in faces], material, smooth=smooth)
-    o.data.attributes.new('oriented', 'BOOLEAN', 'FACE').data.foreach_set('value', [True] * len(faces))
+
+def shell(point, nu, nv, material, tint):
+    """`point(u, v)` ile tarif edilen açık yüzey (u ve v 0-1). `tint(u, v)`: `painted` için renk."""
+    spots = [(i / nu, j / nv) for i in range(nu + 1) for j in range(nv + 1)]
+    verts = [point(u, v) for u, v in spots]
+    faces = [(i * (nv + 1) + j, i * (nv + 1) + j + 1, (i + 1) * (nv + 1) + j + 1, (i + 1) * (nv + 1) + j) for i in range(nu) for j in range(nv)]
+    o = mesh(verts, faces, material, smooth=True)
+    paint(o, [tint(u, v) for u, v in spots])
     return o
 
 
-def scale_at(where, normal, flow, size, material, lift=0.12, narrow=0.58, tree=None):
-    """Tek pul: ortası kabarık, ucu `flow` yönünde hafif kalkık kalkan. `tree` verilirse kenarları yüzeye oturur."""
+def shield(t):
+    """Pulun `t` boyundaki yarı eni: dibi geniş, ucu yuvarlak sivri."""
+    return (0.72 + 0.28 * min(1, t * 2.5)) * max(0.0, 1 - t ** 2.4) ** 0.72
+
+
+def scale_at(where, normal, flow, size, color, lift=0.12, narrow=0.58, tree=None):
+    """Tek pul: ortası kabarık, ucu `flow` yönünde kalkık kalkan. `tree` verilirse yüzeyin eğrisine oturur."""
     down = flow - normal * flow.dot(normal)
     if down.length < 0.05:
         return
     down.normalize()
     side = normal.cross(down)
     s = size * K
-    verts = [where - down * s * 0.5, where - side * s * narrow, where + side * s * narrow, where + down * s * 0.66]
-    if tree:
-        for i, v in enumerate(verts):
-            spot, slope, _, far = tree.find_nearest(v)
-            verts[i] = spot + slope * s * (lift + 0.02 if i == 3 else 0.015) if far < s * 0.6 else v
-    else:
-        verts = [v + normal * s * (lift if i == 3 else -0.06) for i, v in enumerate(verts)]
-    verts.append(where + normal * s * (lift * 1.25 + 0.03) - down * s * 0.05)
-    patch(verts, [(0, 4, 1), (0, 2, 4), (1, 4, 3), (2, 3, 4)], material, normal)
+
+    def point(u, t):
+        across = u * 2 - 1
+        spot, slope = where + down * s * (1.24 * t - 0.54) + side * s * narrow * across * shield(t), normal
+        if tree:
+            near, bend, _, far = tree.find_nearest(spot)
+            if far < s * 0.6:
+                spot, slope = near, (bend + normal).normalized()
+        round_off = 1 - across * across
+        height = -0.03 + lift * (0.25 + 1.05 * t) * (0.45 + 0.55 * round_off) + 0.1 * round_off * math.sin(math.pi * min(1, t * 1.1)) + 0.035 * max(0, 1 - abs(across) * 5) * (1 - t)
+        return spot + slope * s * height
+
+    dark, light = [c * 0.5 for c in color], [min(1, c * 1.45 + 0.012) for c in color]
+
+    def tint(u, t):
+        rim = max(abs(u * 2 - 1) ** 5, t ** 7)
+        return mix(mix(dark, color, t * 2.4), light, rim * 0.75 * min(1, t * 2))
+
+    shell(point, 8, 9, painted(0.5), tint)
 
 
 def shingles(tree, axis, around, seed=1, keep=None, reach=1.6):
     """Uzvu kiremit gibi kaplayan pullar. `axis`: içinden geçen (x, f, z, yarıçap) çizgisi; pulların ucu çizginin
     sonuna bakar. `around`: bir sıradaki pul sayısı. `keep(x, f, z, yön)` yanlışsa o pul konmaz."""
     rnd = random.Random(seed)
-    tones = [mat(c, 0.55) for c in PLATE]
-    line = spline(axis, 10)
+    tones = [kit._srgb(c) for c in PLATE]
+    line = spline(axis, 30)
     gone, wait, row = 0.0, 0.0, 0
     side = None
     for i in range(1, len(line) - 1):
@@ -217,15 +294,20 @@ def shingles(tree, axis, around, seed=1, keep=None, reach=1.6):
             scale_at(hit, normal, ahead, size, tones[(row % 2) * 2 if rnd.random() < 0.8 else 1], tree=tree)
 
 
-def ridge(spots, material, tip=None):
+def ridge(spots, color, tip=None):
     """Sırttaki üst üste binen plakalar. Yer: (orta, dışa yön, kuyruğa yön, genişlik, boy, dikenin boyu)."""
+    tone = kit._srgb(color)
+    dark, light = [c * 0.45 for c in tone], [min(1, c * 1.3 + 0.01) for c in tone]
     for where, out, back, width, length, thorn in spots:
         side = out.cross(back).normalized()
         w, l, h = width * K, length * K, thorn * K
-        a, b = where - back * l * 0.5 - out * K, where + back * l * 0.55 + out * h * 0.45
-        verts = [a, where - side * w + back * l * 0.18 - out * w * 0.42, where + side * w + back * l * 0.18 - out * w * 0.42, b,
-                 where + out * h * 0.42 + back * l * 0.05]
-        patch(verts, [(0, 4, 1), (0, 2, 4), (1, 4, 3), (2, 3, 4)], material, out)
+
+        def point(u, t):
+            across = u * 2 - 1
+            high = h * (0.12 + 0.45 * t ** 1.5) * (1 - across * across) + h * 0.3 * math.sin(math.pi * t) * (1 - abs(across)) ** 0.8
+            return where + back * l * (1.08 * t - 0.5) + side * w * 1.05 * across * shield(t) + out * (high - w * 0.42 * across * across - K)
+
+        shell(point, 10, 10, painted(0.5), lambda u, t: mix(mix(dark, tone, t * 2), light, max(abs(u * 2 - 1) ** 5, (1 - abs(u * 2 - 1)) ** 6) * t))
         if tip and thorn > 8:
             foot = where + back * l * 0.1 + out * h * 0.2
             top = where + back * l * 0.75 + out * h * 1.15
@@ -251,48 +333,49 @@ def _limbs():
         parts += limb([(s * 42, -24, 188, 45), (s * 62, -4, 160, 45), (s * 80, 20, 122, 34), (s * 86, 4, 94, 26),
                        (s * 90, -30, 66, 21), (s * 94, -16, 40, 19), (s * 98, 6, 22, 21)], 4)
         parts += [lump(s * 100, 18, 15, 21, (1.25, 1.2, 0.72))]
-    flesh = blob(parts, skin(), 0.0125)
-    flesh['ratio'] = 0.15
-    return flesh
+    return blob(parts, skin(), 0.0125)
 
 
 def _armor(tree):
     """Pullar paftadaki gibi yalnızca sırtta, omuzda, ön kolda, uylukta ve baldırda; aradaki kaslar düz deridir."""
     shingles(tree, [(0, 122, 418, 36), (0, 104, 398, 40), (0, 78, 372, 47), (0, 50, 340, 62), (0, 40, 306, 72), (0, 20, 264, 62),
-                    (0, 0, 228, 50), (0, -30, 190, 52), (0, -60, 180, 50)], 15, 2,
+                    (0, 0, 228, 50), (0, -30, 190, 52), (0, -60, 180, 50)], 20, 2,
              lambda x, f, z, n: n.y > (-0.35 if z > 356 else 0.12) and abs(x) < 78)
     for s in (-1, 1):
-        shingles(tree, [(s * 60, 30, 372, 38), (s * 86, 32, 334, 45), (s * 104, 18, 288, 37), (s * 112, 10, 270, 32)], 11, 3 + s,
+        shingles(tree, [(s * 60, 30, 372, 38), (s * 86, 32, 334, 45), (s * 104, 18, 288, 37), (s * 112, 10, 270, 32)], 14, 3 + s,
                  lambda x, f, z, n: abs(x) > 64 and n.x * s > -0.1)
-        shingles(tree, [(s * 128, -10, 244, 28), (s * 137, 12, 208, 29), (s * 140, 38, 172, 22), (s * 140, 54, 150, 17)], 8, 5 + s,
+        shingles(tree, [(s * 128, -10, 244, 28), (s * 137, 12, 208, 29), (s * 140, 38, 172, 22), (s * 140, 54, 150, 17)], 10, 5 + s,
                  lambda x, f, z, n: n.x * s > 0.05 or n.y < -0.5)
-        shingles(tree, [(s * 42, -26, 198, 47), (s * 60, -8, 168, 46), (s * 80, 20, 124, 35), (s * 84, 12, 108, 29)], 11, 7 + s,
+        shingles(tree, [(s * 42, -26, 198, 47), (s * 60, -8, 168, 46), (s * 80, 20, 124, 35), (s * 84, 12, 108, 29)], 14, 7 + s,
                  lambda x, f, z, n: abs(x) > 40 and (n.x * s > 0.2 or n.y < -0.72))
-        shingles(tree, [(s * 86, 8, 104, 30), (s * 90, -26, 68, 21), (s * 94, -16, 40, 19), (s * 96, -6, 30, 19)], 7, 9 + s,
+        shingles(tree, [(s * 86, 8, 104, 30), (s * 90, -26, 68, 21), (s * 94, -16, 40, 19), (s * 96, -6, 30, 19)], 9, 9 + s,
                  lambda x, f, z, n: n.y < -0.2)
 
 
 def _front_plates(tree):
     """Göğüsten kasıklara inen, ortası sırtlı tan plakalar. Yeri gövdeye önden ışın atılarak bulunur."""
     rows = [(404, 21), (386, 30), (366, 42), (342, 57), (316, 64), (290, 60), (265, 53), (241, 46), (218, 40), (196, 34), (175, 26), (156, 17)]
-    tones = [mat(c, 0.62) for c in CHEST]
-    n = 3
-    for (top, w0), (low, w1) in zip(rows, rows[1:]):
+    deep, tone, light = kit._srgb(CHEST[2]), kit._srgb(CHEST[0]), kit._srgb(CHEST[1])
+    dark = [c * 0.42 for c in deep]
+    for row, ((top, w0), (low, w1)) in enumerate(zip(rows, rows[1:])):
         for s in (-1, 1):
-            grid = []
-            for z, w, push in ((top + 5, w0 * 0.96, 1.0), ((top + low) / 2, (w0 + w1) / 2, 4.4), (low - 1, w1, 6.2), (low - 5, w1 * 0.98, 3.4)):
-                for j in range(n + 1):
-                    u = j / n
-                    # Plakaların altı ortada sivrilir.
-                    hit, normal, _, _ = tree.ray_cast(at(s * u * w, 400, z - (1 - u) * 9), Vector((0, 1, 0)))
-                    bulge = push * (1 - 0.75 * u ** 3) + (2 if j == 0 else 0)
-                    grid.append(hit + (normal * 0.5 + Vector((0, -0.6, 0))) * bulge * K - normal * (K * 3 if j == n else 0))
-            faces = [(r * (n + 1) + j, r * (n + 1) + j + 1, (r + 1) * (n + 1) + j + 1, (r + 1) * (n + 1) + j) for r in range(3) for j in range(n)]
-            o = patch(grid, faces, tones[1], Vector((0, -1, 0)), True)
-            o.data.materials.append(tones[0])
-            o.data.materials.append(tones[2])
-            for i, p in enumerate(o.data.polygons):
-                p.material_index = 2 if i >= n * 2 or i % n == n - 1 else 1 if i >= n else 0
+            # Plakanın yandan görünüşü: üstte gövdeye gömülü, altta dudak gibi kalkık.
+            side = [(top + 5, w0 * 0.96, 1.0), ((top + low) / 2, (w0 + w1) / 2, 4.4), (low - 1, w1, 6.2), (low - 5, w1 * 0.98, 3.4)]
+            profile = spline(side, 5)
+
+            def point(v, u):
+                z, w, push = profile[round(v * (len(profile) - 1))]
+                # Plakaların altı ortada sivrilir.
+                hit, normal, _, _ = tree.ray_cast(at(s * u * w, 400, z - (1 - u) * 9), Vector((0, 1, 0)))
+                bulge = push * (1 - 0.75 * u ** 3) + 2 * max(0, 1 - u * 3)
+                return hit + (normal * 0.5 + Vector((0, -0.6, 0))) * bulge * K - normal * (K * 3 * max(0, u * 3 - 2))
+
+            def tint(v, u):
+                grain = 0.16 * noise.noise(Vector((u * 5 * s, v * 9, row * 3.1)))
+                body = mix(mix(dark, tone, v * 2.6), light, (v - 0.35) * 1.3 + grain)
+                return mix(mix(body, deep, (u - 0.6) * 2), dark, (v - 0.86) * 5)
+
+            shell(point, len(profile) - 1, 16, painted(0.55), tint)
     # Kaburgaların arasından sızan lav
     glow = mat(LAVA, 0.5, emit=1.7)
     for s in (-1, 1):
@@ -325,7 +408,7 @@ def _spine(tree):
             t = i / len(line)
             swell = math.sin(math.pi * min(1, 0.12 + t))
             spots.append((hit + out * K, out, back, 21 + 15 * swell, 46, 17 + 10 * swell))
-    ridge(spots, mat(RIDGE, 0.5), True)
+    ridge(spots, RIDGE, True)
 
 
 def _hands_and_feet(s):
@@ -334,9 +417,9 @@ def _hands_and_feet(s):
         x, f = s * (134 + j * 9), 70 - abs(j - 0.5) * 3
         dx = s * (j - 0.5) * 4
         tube([(x, f - 6, 138, 9), (x + dx, f + 16, 126, 8.6), (x + dx * 1.6, f + 24, 108, 7)], flesh, 6, 2)
-        claw((x + dx * 1.6, f + 23, 114), (x + dx * 1.9, f + 25, 94), (x + dx * 1.7, f + 9, 72), 7.6)
+        claw((x + dx * 1.6, f + 23, 114), (x + dx * 2.1, f + 30, 92), (x + dx * 2, f + 24, 62), 7.6)
     tube([(s * 120, 58, 144, 8.5), (s * 106, 74, 134, 7.6), (s * 102, 84, 120, 6.4)], flesh, 6, 2)
-    claw((s * 102, 83, 125), (s * 100, 87, 108), (s * 106, 78, 90), 7)
+    claw((s * 102, 83, 125), (s * 98, 92, 106), (s * 103, 92, 80), 7)
     for angle in (-24, 6, 36):
         a = math.radians(angle) * s
         dx, df = math.sin(a), math.cos(a)
@@ -377,7 +460,6 @@ TAIL = [(0, -50, 178, 38), (6, -112, 144, 40), (26, -164, 104, 34), (68, -202, 7
 def _tail():
     line = spline(TAIL, 6)
     blob([lump(x, f, z, r) for x, f, z, r in spline(TAIL, 9)], skin(), 0.0125)
-    dark = mat(RIDGE, 0.5)
     glow = mat(LAVA, 0.5, emit=1.7)
     spots, gone, last, count = [], 0.0, -30.0, 0
     for i in range(1, len(line) - 1):
@@ -393,14 +475,14 @@ def _tail():
         spots.append((here + up * r * K * 0.98, up, ahead, r * 0.72, 14 + r * 0.55, 8 + r * 0.42))
         for s in (-1, 1):
             lean = (up * 0.45 + side * s).normalized()
-            scale_at(here + lean * r * K * 0.99, lean, ahead, 9 + r * 0.42, mat(PLATE[1 + count % 2], 0.55), 0.14, 0.66)
+            scale_at(here + lean * r * K * 0.99, lean, ahead, 9 + r * 0.42, kit._srgb(PLATE[1 + count % 2]), 0.14, 0.66)
             lean = (side * s - up * 0.25).normalized()
-            scale_at(here + lean * r * K * 0.99, lean, ahead, 9 + r * 0.36, mat(PLATE[count % 3], 0.55), 0.14, 0.66)
+            scale_at(here + lean * r * K * 0.99, lean, ahead, 9 + r * 0.36, kit._srgb(PLATE[count % 3]), 0.14, 0.66)
         if count in (3, 5, 7, 9):
             for s in (-1, 1):
                 a, b = here + (side * s * 0.99 + up * 0.32) * r * K, here + (side * s * 0.96 - up * 0.3) * r * K + ahead * 6 * K
                 tube([(a.x / K, -a.y / K, a.z / K, 0.8), (*((a.x + b.x) / 2 / K, -(a.y + b.y) / 2 / K, (a.z + b.z) / 2 / K), 2.3), (b.x / K, -b.y / K, b.z / K, 0.8)], glow, 4, 1)
-    ridge(spots, dark, True)
+    ridge(spots, RIDGE, True)
     # Uçtaki bıçak ve yan dikenler
     spike((267, -123, 172), (252, -140, 250), 11, (10, 4, 2), 6)
     for (x, f, z), (dx, df, dz) in (((266, -122, 160), (30, 10, 22)), ((262, -130, 158), (-22, -20, 28)), ((256, -132, 128), (32, 4, 12)),
@@ -433,7 +515,7 @@ def _skull():
         parts += [lump(s * 9, 82, 13, 6), lump(s * 23, 0, 0, 16), lump(s * 14, 58, -2, 8), lump(s * 18, 36, 0, 9), lump(s * 10, 78, -3, 7)]
         parts += [lump(x, f, z, r) for x, f, z, r in spline([(s * 29, -2, 32, 7.5), (s * 21, 24, 33, 6.5), (s * 9, 44, 25, 5)], 4)]
     tree = surface(blob(parts, flesh, 0.0085))
-    shingles(tree, [(0, 52, 14, 20), (0, 34, 16, 25), (0, 12, 19, 30), (0, -12, 18, 36), (0, -40, 8, 32), (0, -52, 4, 30)], 11, 9,
+    shingles(tree, [(0, 52, 14, 20), (0, 34, 16, 25), (0, 12, 19, 30), (0, -12, 18, 36), (0, -40, 8, 32), (0, -52, 4, 30)], 14, 9,
              lambda x, f, z, n: z > 2 and not (10 < f < 46 and abs(x) > 11), 1.8)
     ink = mat('#2A0E12', 0.5)
     for s in (-1, 1):
@@ -450,7 +532,7 @@ def _skull():
             tube([(s * x, f, z + 3, 3.4), (s * x, f + 0.6, z - h * 0.5, 2.6), (s * x * 0.96, f - 1, z - h, 0.2)], mat('#F4E7C6', 0.35), 5, 1)
     for f, z, h in ((30, 36, 11), (12, 44, 15), (-8, 50, 18), (-28, 46, 17)):
         spike((0, f, z), (0, f - 15, z + h), 7.5, (0, 0, 3))
-    ridge([(at(0, f, z), Vector((0, 0.1, 1)).normalized(), Vector((0, 1, 0)), 7, 15, 5) for f, z in ((66, 19), (52, 22), (40, 27))], mat(PLATE[0], 0.5))
+    ridge([(at(0, f, z), Vector((0, 0.1, 1)).normalized(), Vector((0, 1, 0)), 7, 15, 5) for f, z in ((52, 22), (40, 27))], PLATE[0])
 
 
 def _jaw():
@@ -474,13 +556,13 @@ def _jaw():
 
 def _flame():
     """Boğazdan dışarı taşan ateş; kendi ışığıyla yanar."""
-    for color, glow, points in (
-        ('#FF7A1E', 1.5, [(0, 4, -8, 12), (0, 30, -16, 14), (0, 54, -27, 9), (0, 82, -38, 0.4)]),
-        ('#FFB02E', 1.9, [(0, 6, -4, 10), (0, 36, -11, 11.5), (0, 62, -20, 6.5), (0, 92, -26, 0.4)]),
-        ('#FFE98F', 2.3, [(0, 14, 0, 8), (0, 42, -7, 8.5), (0, 66, -13, 4), (0, 84, -16, 0.4)])):
-        tube(points, mat(color, 0.6, emit=glow), 8, 3)
+    for color, edge, glow, points in (
+        ('#FF7A1E', '#E8391A', 1.5, [(0, 4, -8, 12), (0, 30, -16, 14), (0, 54, -27, 9), (0, 82, -38, 0.4)]),
+        ('#FFB02E', '#FF7A1E', 1.9, [(0, 6, -4, 10), (0, 36, -11, 11.5), (0, 62, -20, 6.5), (0, 92, -26, 0.4)]),
+        ('#FFE98F', '#FFB02E', 2.3, [(0, 14, 0, 8), (0, 42, -7, 8.5), (0, 66, -13, 4), (0, 84, -16, 0.4)])):
+        tube(points, flame(color, edge, glow), 8, 3)
     for s in (-1, 1):
-        tube([(s * 7, 24, -13, 7), (s * 11, 50, -22, 5), (s * 14, 74, -22, 0.4)], mat('#FF8F24', 0.6, emit=1.6), 6, 2)
+        tube([(s * 7, 24, -13, 7), (s * 11, 50, -22, 5), (s * 14, 74, -22, 0.4)], flame('#FF8F24', '#E8391A', 1.6), 6, 2)
 
 
 def _eyes(closed):
@@ -520,43 +602,42 @@ def _along(line, t):
 def _membrane(a, b, s, seed, belly, scallop):
     """İki kemik arasındaki yıpranmış zar: ortası şişkin, kenarı kavisli ve yırtık."""
     rnd = random.Random(seed)
-    nu, nv = 9, 5
-    tears = {rnd.randrange(2, nu - 1): rnd.uniform(0.05, 0.12) for _ in range(3)}
+    tears = [(rnd.randrange(2, 8) / 9, rnd.uniform(0.05, 0.12), rnd.uniform(0.045, 0.1)) for _ in range(3)]
     a, b = spline([p[:3] for p in a], 8), spline([p[:3] for p in b], 8)
     normal = (_along(a, 1) - _along(a, 0)).cross(_along(b, 1) - _along(b, 0)).normalized()
     if normal.y > 0:
         normal = -normal
     dark, middle, light = (kit._srgb(c) for c in MEMBRANE)
-    streak = [rnd.uniform(-0.16, 0.16) for _ in range(nu + 1)]
-    verts, tint = [], []
-    for i in range(nu + 1):
-        u = i / nu
-        edge = 1 - scallop * math.sin(math.pi * u) ** 0.75 - tears.get(i, 0)
-        for j in range(nv + 1):
-            v = max(0.02, edge * j / nv)
-            p = _along(a, v).lerp(_along(b, v), u) + normal * belly * math.sin(math.pi * u) * math.sin(math.pi * min(1, v * 0.85) * 0.9)
-            verts.append(at(s * p.x, p.y, p.z))
-            span = math.sin(math.pi * u) * min(1, v * 1.7)
-            shade = span * 1.25 - 0.3 * max(0, v / max(edge, 0.1) - 0.75) * 4 + streak[i]
-            tint.append(mix(dark, middle, shade * 1.5) if shade < 0.66 else mix(middle, light, (shade - 0.66) * 2.2))
-    faces = [(i * (nv + 1) + j, i * (nv + 1) + j + 1, (i + 1) * (nv + 1) + j + 1, (i + 1) * (nv + 1) + j) for i in range(nu) for j in range(nv)]
-    o = mesh(verts, faces, painted(), smooth=True)
-    paint = o.data.color_attributes.new('tint', 'FLOAT_COLOR', 'POINT')
-    for slot, color in zip(paint.data, tint):
-        slot.color = (*color, 1)
+
+    def edge(u):
+        worn = 0.012 * noise.noise(Vector((u * 38, seed, 0))) * math.sin(math.pi * u)
+        return 1 - scallop * math.sin(math.pi * u) ** 0.75 - max(max(0, 1 - abs(u - c) / w) * d for c, d, w in tears) + worn
+
+    def point(u, v):
+        v = max(0.02, edge(u) * v)
+        p = _along(a, v).lerp(_along(b, v), u) + normal * belly * math.sin(math.pi * u) * math.sin(math.pi * min(1, v * 0.85) * 0.9)
+        return at(s * p.x, p.y, p.z)
+
+    def tint(u, v):
+        span = math.sin(math.pi * u) * min(1, v * 1.7)
+        streak = 0.3 * noise.noise(Vector((u * 9, v * 1.2, seed))) + 0.22 * noise.noise(Vector((u * 34, v * 2.5, seed + 5)))
+        shade = span * 1.25 - 0.3 * max(0, v - 0.75) * 4 + streak
+        return mix(dark, middle, shade * 1.5) if shade < 0.66 else mix(middle, light, (shade - 0.66) * 2.2)
+
+    o = shell(point, 72, 36, painted(), tint)
     thick = o.modifiers.new('s', 'SOLIDIFY')
     thick.thickness, thick.offset = 2.6 * K, 0
     # Zardaki lav damarı: köşeden köşeye zikzak çizer.
-    i, vein = nu // 2 + rnd.choice((-1, 0, 1)), []
-    for j in range(2, nv):
-        v = verts[i * (nv + 1) + j]
-        vein.append((v.x / K, -v.y / K, v.z / K, 2.1 if j < nv - 1 else 0.6))
-        i = min(nu - 2, max(2, i + rnd.choice((-1, 1))))
+    i, vein = 4 + rnd.choice((-1, 0, 1)), []
+    for j in range(2, 5):
+        v = point(i / 9, j / 5)
+        vein.append((v.x / K, -v.y / K, v.z / K, 2.1 if j < 4 else 0.6))
+        i = min(7, max(2, i + rnd.choice((-1, 1))))
     tube(vein, mat('#F0813A', 0.6, emit=0.5), 4, 1)
 
 
 def _wing(s):
-    bone, flesh = skin((BONE, '#8C323A', '#9C3D40'), 12), skin()
+    bone, flesh = skin((BONE, '#74272E', '#833133'), 12), skin()
 
     def mirrored(points):
         return [(s * x, f, z, r) for x, f, z, r in points]
@@ -582,7 +663,7 @@ def _wing(s):
         spike((s * base[0], *base[1:]), (s * tip[0], *tip[1:]), r)
 
 
-# Hareketli parçalar, `dragon.DRAGON` ile aynı düzende: (ad, çizim, eklem). `jaw` ve `fire` yalnızca burada vardır.
+# Dönen parçalar, `dragon.DRAGON` ile aynı düzende: (ad, çizim, eklem).
 _HEAD_AT, _TAIL_AT = tuple(at(*HINGE)), tuple(at(*TAIL[0][:3]))
 TITAN = [('body', _torso, (0, 0, 0)), ('tail', _tail, _TAIL_AT),
          ('head', lambda: _posed(_skull), _HEAD_AT), ('jaw', lambda: _posed(_jaw), _HEAD_AT), ('fire', lambda: _posed(_flame), _HEAD_AT),

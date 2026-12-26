@@ -115,6 +115,15 @@ def cull(o):
     bm.free()
 
 
+def tone(linear):
+    """Işık miktarını ekrandaki sRGB renge çevirir."""
+    linear = np.clip(linear, 0, None)
+    # Parlak yerler patlamasın: 0,8 üstü yumuşakça sıkışır.
+    knee = 0.8
+    linear = np.where(linear > knee, knee + (1 - knee) * (1 - np.exp(-(linear - knee) / (1 - knee))), linear)
+    return np.where(linear <= 0.0031308, linear * 12.92, 1.055 * np.power(linear, 1 / 2.4) - 0.055)
+
+
 def bake_colors(o, samples):
     """Işıklı rengi köşelere işler; (üçgen köşesi, 3) sRGB dizisi döner."""
     me = o.data
@@ -128,11 +137,7 @@ def bake_colors(o, samples):
     bpy.ops.object.bake(type='COMBINED', target='VERTEX_COLORS')
     out = np.empty(len(me.loops) * 4, np.float32)
     me.color_attributes['baked'].data.foreach_get('color', out)
-    linear = np.clip(out.reshape(-1, 4)[:, :3], 0, None)
-    # Parlak yerler patlamasın: 0,8 üstü yumuşakça sıkışır.
-    knee = 0.8
-    linear = np.where(linear > knee, knee + (1 - knee) * (1 - np.exp(-(linear - knee) / (1 - knee))), linear)
-    return np.where(linear <= 0.0031308, linear * 12.92, 1.055 * np.power(linear, 1 / 2.4) - 0.055)
+    return tone(out.reshape(-1, 4)[:, :3])
 
 
 def smooth_noise(o, colors):
@@ -281,13 +286,12 @@ def moving_model(path, parts, samples=192, ratio=1.0, yaw=45.0, together=True):
         new = [o for o in bpy.data.objects if o not in before]
         for o in new:
             if any(m.type == 'REMESH' for m in o.modifiers):
-                o.modifiers.new('d', 'DECIMATE').ratio = o.get('ratio', ratio)
+                o.modifiers.new('d', 'DECIMATE').ratio = ratio
         o = join(new, name)
         bm = bmesh.new()
         bm.from_mesh(o.data)
         bmesh.ops.triangulate(bm, faces=bm.faces)
-        ready = bm.faces.layers.bool.get('oriented')  # yönü çizilirken belirlenmiş yüzler
-        bmesh.ops.recalc_face_normals(bm, faces=[f for f in bm.faces if not (ready and f[ready])])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         bm.to_mesh(o.data)
         bm.free()
         o.data.transform(Matrix.Rotation(math.radians(yaw), 4, 'Z'))
