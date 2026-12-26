@@ -9,6 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AVATAR_BUTTON_SIZE, AvatarButton } from '@/shared/avatar/avatar-button';
 import { BottomTabInset, MaxContentWidth, Radius, Spacing } from '@/shared/theme/theme';
 import { useColorScheme } from '@/shared/theme/use-color-scheme';
 import { useTheme } from '@/shared/theme/use-theme';
@@ -91,7 +92,11 @@ export function SceneScreen({ title, hero, note, stage, children }: SceneScreenP
           </View>
           <View style={[styles.head, wide && styles.wideHead]}>
             <Animated.View style={[styles.texts, wide && styles.wideTexts, texts]}>
-              <ThemedText type="title" accessibilityRole="header" themeColor="onSky">
+              <ThemedText
+                type="title"
+                accessibilityRole="header"
+                themeColor="onSky"
+                style={styles.besideAvatar}>
                 {title}
               </ThemedText>
               {hero}
@@ -107,6 +112,9 @@ export function SceneScreen({ title, hero, note, stage, children }: SceneScreenP
           </View>
           <View style={[StyleSheet.absoluteFill, styles.scenery, night && styles.night]}>
             <DriftingClouds spots={NEAR_CLOUDS} drift={drift} apart={apart} distance={80} />
+          </View>
+          <View style={[styles.avatar, { top: insets.top + Spacing.two }]}>
+            <AvatarButton />
           </View>
         </ThemedView>
         <ThemedView style={styles.sheet}>
@@ -161,6 +169,13 @@ const styles = StyleSheet.create({
   wideTexts: {
     flex: 1,
     alignSelf: 'center',
+  },
+  avatar: {
+    position: 'absolute',
+    right: Spacing.three,
+  },
+  besideAvatar: {
+    paddingRight: AVATAR_BUTTON_SIZE + Spacing.two,
   },
   isle: {
     marginTop: -Spacing.two,

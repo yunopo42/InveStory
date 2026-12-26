@@ -9,7 +9,7 @@ interface PreferencesValue {
   update: (change: Partial<Preferences>) => Promise<void>;
 }
 
-const defaults: Preferences = { villageName: '', tourDone: false };
+const defaults: Preferences = { villageName: '', tourDone: false, avatar: null };
 
 const PreferencesContext = createContext<PreferencesValue | null>(null);
 

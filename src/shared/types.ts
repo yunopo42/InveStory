@@ -184,12 +184,17 @@ export interface BuildingState {
   next: { current: number; target: number } | null;
 }
 
+/** Seçilebilen karakterler. Resimleri `assets/images/avatars` altındadır. */
+export type AvatarId = 'skater' | 'maker' | 'rambler' | 'fan' | 'city';
+
 /** Para ile ilgisi olmayan tercihler. */
 export interface Preferences {
   /** Boşsa "Köyüm" görünür. */
   villageName: string;
   /** İlk açılıştaki tanıtım izlendi ya da geçildi. */
   tourDone: boolean;
+  /** Seçilmemişse `null`. */
+  avatar: AvatarId | null;
 }
 
 export type DragonMood = 'happy' | 'calm' | 'excited' | 'concerned' | 'tired' | 'celebrating';

@@ -29,6 +29,7 @@ Modeller `bpy` 5.3 ile üretildi.
 - `scenery.py`: ada, köylü ve hedef inşaatları
 - `dragon.py`: ejderha, mağarası ve altın heykeli
 - `titan.py`: ejderhanın 5. seviyedeki hâli (zirve ejderhası), `portrait.py`: onun resimlerini çeker
+- `avatars.py`: seçilebilen karakterler ve hareketleri
 - `sky.py`: bulutlar, martı, tekne, değirmen, çevredeki adalar ve ekranlardaki uçan ada
 - `treasure.py`: yatırım yığınları
 - `parts.py`: pencere, çatı, fıçı, fener gibi ortak parçalar
@@ -67,3 +68,15 @@ Zirve ejderhasının `.glb` dosyası yoktur. Köyde kullanılmadığı için ayr
 ```bash
 .venv/Scripts/python tools/models/portrait.py assets/images/places
 ```
+
+## Karakterler
+
+`avatars.py` seçilebilen karakterleri çizer ve hareket ettirir. Her karakter bir fonksiyondur: parçalarını (gövde, baş, kollar, bacaklar) ve `pose(t)` ile bir turun `t` anındaki duruşunu verir. Parçalar köylüdeki gibi eklemlerinden döner. `.glb` dosyaları yoktur; 32 kare tek resimde yan yana durur, uygulama bunları `src/shared/avatar` içinde sırayla gösterir.
+
+```bash
+# Hepsi ya da yalnızca adı yazılanlar
+.venv/Scripts/python tools/models/avatars.py assets/images/avatars
+.venv/Scripts/python tools/models/avatars.py assets/images/avatars city
+```
+
+Yeni karakter için `AVATARS` listesine, `assets/images/avatars/manifest.ts` dosyasına ve `src/shared/types.ts` içindeki `AvatarId` türüne ekle. Kare sayısı ya da dizilişi değişirse manifestteki `avatarSheet` de değişir. Karakterlere gerçek marka ya da takım logosu koyma.
