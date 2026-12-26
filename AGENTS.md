@@ -33,7 +33,7 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## Ekip kuralları
 
-InveStory (uygulamadaki adıyla Dragon's Haven) gelir, gider, yatırım ve birikimi 3D bir köye dönüştürür. Projeyi Yunus Emre, Sena ve Rana geliştirir. Katmanlar ve para kuralları `docs/TECHNICAL_ARCHITECTURE.md`, sıradaki işler `docs/PRODUCT_ROADMAP.md` dosyasındadır.
+InveStory (uygulamadaki adıyla Dragon's Haven) gelir, gider, yatırım ve birikimi 3D bir köye dönüştürür. Projeyi Yunus Emre, Sena ve Rana geliştirir. Katmanlar ve para kuralları `docs/TECHNICAL_ARCHITECTURE.md`, sıradaki işler `docs/PRODUCT_ROADMAP.md` dosyasındadır. Yeni ada, karakter ya da otomatik kayıt işine başlamadan önce `docs/GAME_DESIGN.md` okunur; neyin bittiği yol haritasında işaretlidir.
 
 ### Klasör sahipleri
 

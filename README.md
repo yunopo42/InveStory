@@ -20,6 +20,7 @@ Seviye ve ruh hâli kuralları `src/engine/README.md` dosyasındadır.
 ## Belgeler
 
 - [Yol haritası](docs/PRODUCT_ROADMAP.md): biten ve sıradaki işler
+- [Oyun tasarımı](docs/GAME_DESIGN.md): adalar, karakter ve kolay kayıt planı
 - [Teknik mimari](docs/TECHNICAL_ARCHITECTURE.md): katmanlar, veri akışı, para kuralları, 3D
 - [Proje denetimi](docs/PROJECT_AUDIT.md): 3D köyden önceki durum ve alınan kararlar
 

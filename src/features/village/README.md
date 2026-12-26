@@ -27,18 +27,24 @@ Köy ekranı `useFinance()` içindeki hazır `VillageState`'i çizer, para hesap
 | `surroundings.ts` | Martılar, tekneler, değirmen, baca dumanı, bulut gölgeleri |
 | `places.ts`, `roads.ts` | Nereye dokunulduğu ve köylülerin izlediği yol |
 | `village-world.ts` | Sahnenin kendisi: binalar, seçim çerçevesi, olayların canlandırılması |
-| `villagers.ts`, `dragon-actor.ts`, `effects.ts` | Köylüler, ejderha, altın ve havai fişek |
+| `villagers.ts`, `walk.ts` | Köylüler ve yolda yürüme hesabı |
+| `resident.ts` | Kullanıcının seçtiği karakter: Ev'in önünde yaşar, gider girilince binaya uğrar |
+| `dragon-actor.ts`, `flight.ts`, `effects.ts` | Ejderha, köyün üstündeki uçuş yolları, altın ve havai fişek |
 | `materials.ts` | Gündüz ve gece renkleri, bayrak renkleri |
 | `read-model.ts`, `models.ts` | `.glb` dosyalarını okuma |
 
 - Bütçesi olmayan harcama binası hurda değil, küçük ve sağlam görünür (`newBuildingModels`).
 - Zeminde +x sağ öne, +y sağ arkaya gider; three ekseninde karşılığı `(x, yükseklik, -y)`.
-- Sahne React'ten bağımsızdır. Ekran yalnızca `setVillage`, `setGoals`, `select` ve `play` çağırır.
+- Sahne React'ten bağımsızdır. Ekran yalnızca `setVillage`, `setGoals`, `setResident`, `select` ve `play` çağırır.
+- Köyde yalnızca seçilen karakter yaşar; seçilmemişse köy karaktersiz çalışır. Binanın önünde durduğu yer `roads.ts` içindeki `frontOf` ile bulunur.
+- Karakter ekranın kenarına yaklaşınca kamera onu izler, eve dönünce eski yerine gelir. Kullanıcı haritayı oynatırsa izleme bırakılır.
 - Köyde her yapı türünden (gemi, kule, heykel) en fazla iki hedef görünür, önce devam edenler. Hepsi Hedefler sekmesindedir.
-- Kullanıcı cihazda hareketi azaltmışsa köylüler, uçuş ve kamera süzülmesi kapanır.
+- Kullanıcı cihazda hareketi azaltmışsa köylüler, uçuş ve kamera süzülmesi kapanır; karakter yürümeden binanın önünde belirir.
 - Köy ekranda değilken çizim durur.
 
 ## Yeni bölge açmak
+
+Hangi adanın neye ayrılacağı `docs/GAME_DESIGN.md` içindedir.
 
 Köyün çevresinde beş ada var: Karlı Zirve, Kristal Kayalıklar, Kadim Orman, Fener Adası, Kayıp Tapınak. Hepsi bulutların altında ve kapalıdır; dokunan kullanıcı bunu kartta okur. Bir güncellemeyle açmak için:
 

@@ -19,7 +19,7 @@ Modeller `bpy` 5.3 ile üretildi.
 # Bir ya da birkaç model
 .venv/Scripts/python tools/models/build.py assets/models market castle_lv5
 
-# Hepsi (uygulamadaki 86 dosya ve yalnızca resmi kullanılan 7 dosya, uzun sürer)
+# Hepsi (uygulamadaki 92 dosya ve yalnızca resmi kullanılan 7 dosya, uzun sürer)
 .venv/Scripts/python tools/models/build.py GEÇİCİ
 ```
 
@@ -30,7 +30,8 @@ Modeller `bpy` 5.3 ile üretildi.
 - `scenery.py`: ada, köylü ve hedef inşaatları
 - `dragon.py`: ejderha, mağarası ve altın heykeli
 - `titan.py`: ejderhanın 5. seviyedeki hâli (zirve ejderhası), `portrait.py`: onun resimlerini çeker
-- `avatars.py`: seçilebilen karakterler ve hareketleri
+- `avatars.py`: seçilebilen karakterlerin hareketli resimleri
+- `walkers.py`: aynı karakterlerin köyde yürüyen küçük modelleri, ellerinde taşıdıkları ve at
 - `sky.py`: bulutlar, martı, tekne, değirmen, çevredeki adalar ve ekranlardaki uçan ada
 - `treasure.py`: yatırım yığınları
 - `parts.py`: pencere, çatı, fıçı, fener gibi ortak parçalar
@@ -51,6 +52,8 @@ Uygulama bazı parçaları adından tanır, bu adları değiştirme:
 - Bina: `body`, `glass` ve `lamp` (gece yanar), `flag` (bütçe durumunun rengini alır), `shadow`
 - Ejderha: `body`, `head`, `tail`, `wing_l`, `wing_r`, `eyes_open`, `eyes_closed`
 - Köylü: `body`, `head`, `hat`, `leg_l`, `leg_r`, taşıdığı yükler `gold`, `goods`, `wood`; aynı dosyada altın ve havai fişek için `coin`, `spark`
+- Seçilen karakter (`character_<id>.glb`): `body`, `head`, `leg_l`, `leg_r`, `arm_l`, `arm_r`
+- Karakterin taşıdıkları (`held.glb`): `basket`, `book`, `bowl`, `sack`, `ticket`, `horse`
 - Bacalı bina: dumanın çıktığı nokta `smoke`
 - Bulutlar: `cloud_a`, `cloud_b`, `cloud_c`
 - Çevre (`life.glb`): `gull`, `gull_wing_l`, `gull_wing_r`, `boat`, `mill`, `puff`
@@ -79,7 +82,7 @@ Zirve ejderhasının `.glb` dosyası yoktur. Köyde kullanılmadığı için ayr
 
 ## Karakterler
 
-`avatars.py` seçilebilen karakterleri çizer ve hareket ettirir. Her karakter bir fonksiyondur: parçalarını (gövde, baş, kollar, bacaklar) ve `pose(t)` ile bir turun `t` anındaki duruşunu verir. Parçalar köylüdeki gibi eklemlerinden döner. `.glb` dosyaları yoktur; 32 kare tek resimde yan yana durur, uygulama bunları `src/shared/avatar` içinde sırayla gösterir.
+`avatars.py` seçilebilen karakterleri çizer ve hareket ettirir. Her karakter bir fonksiyondur: parçalarını (gövde, baş, kollar, bacaklar) ve `pose(t)` ile bir turun `t` anındaki duruşunu verir. Parçalar köylüdeki gibi eklemlerinden döner. Ayrıntılı oldukları için `.glb` dosyaları yoktur; 32 kare tek resimde yan yana durur, uygulama bunları `src/shared/avatar` içinde sırayla gösterir.
 
 ```bash
 # Hepsi ya da yalnızca adı yazılanlar
@@ -87,4 +90,10 @@ Zirve ejderhasının `.glb` dosyası yoktur. Köyde kullanılmadığı için ayr
 .venv/Scripts/python tools/models/avatars.py assets/images/avatars city
 ```
 
-Yeni karakter için `AVATARS` listesine, `assets/images/avatars/manifest.ts` dosyasına ve `src/shared/types.ts` içindeki `AvatarId` türüne ekle. Kare sayısı ya da dizilişi değişirse manifestteki `avatarSheet` de değişir. Karakterlere gerçek marka ya da takım logosu koyma.
+Köyde yürüyen hâlleri `walkers.py` içinde ayrıca, daha sade çizilir:
+
+```bash
+.venv/Scripts/python tools/models/build.py assets/models character_city held
+```
+
+Yeni karakter için `AVATARS` ve `WALKERS` listelerine, `assets/images/avatars/manifest.ts` ile `assets/models/manifest.ts` dosyalarına ve `src/shared/types.ts` içindeki `AvatarId` türüne ekle. Kare sayısı ya da dizilişi değişirse manifestteki `avatarSheet` de değişir. Karakterlere gerçek marka ya da takım logosu koyma.
