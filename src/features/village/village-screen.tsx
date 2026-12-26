@@ -4,9 +4,11 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet } from 'react-native';
 import Animated, { FadeInUp, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { periodStart } from '@/engine';
 import { useHideQuickActions } from '@/shared/entry/entry-provider';
 import { useFinance } from '@/shared/finance/finance-provider';
 import { useIntro } from '@/shared/intro/intro-provider';
+import { PlanSheet } from '@/shared/plan/plan-sheet';
 import { usePreferences, useVillageName } from '@/shared/preferences/preferences-provider';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/shared/theme/theme';
 import { useColorScheme } from '@/shared/theme/use-color-scheme';
@@ -17,6 +19,7 @@ import { BuildingList } from './building-list';
 import { BuildingPanel } from './building-panel';
 import { dragonText } from './dragon-text';
 import { GoalPanel } from './goal-panel';
+import { NewPeriodCard } from './new-period-card';
 import { RegionPanel } from './region-panel';
 import { TourCard } from './tour-card';
 import { setupPlace, tourSteps } from './tour-steps';
@@ -34,7 +37,7 @@ const PANEL_LIFT = 120;
 const ignore = () => {};
 
 export function VillageScreen() {
-  const { records, summary, village, today } = useFinance();
+  const { records, summary, village, period, startDay } = useFinance();
   const focused = useIsFocused();
   const night = useColorScheme() === 'dark';
   const still = useReducedMotion();
@@ -49,8 +52,8 @@ export function VillageScreen() {
   const [tourStep, setTourStep] = useState(0);
 
   const goals = useMemo(
-    () => (records ? placeGoals(records.goals, records.contributions, today) : []),
-    [records, today]
+    () => (records ? placeGoals(records.goals, records.contributions) : []),
+    [records]
   );
   const failMap = useCallback(() => setMapFailed(true), []);
   const select = useCallback((place: Place | null) => setSelectedId(place?.id ?? null), []);
@@ -60,10 +63,18 @@ export function VillageScreen() {
   const region = regionPlaces.find(({ id }) => id === selectedId) ?? null;
   const empty = records?.transactions.length === 0 && records.investments.length === 0;
   const touring = phase === 'done' && (tourAsked !== undefined || (empty && preferences?.tourDone === false));
+  // Dönem, bütçe ve hedefler bir kez sorulur: yeni kullanıcıya tanıtımdan sonra, eski kullanıcıya açılışta.
+  const planning = phase === 'done' && !touring && preferences?.planDone === false;
+  const currentStart = periodStart(period, startDay);
+  const renewed =
+    phase === 'done' &&
+    !touring &&
+    preferences?.planDone === true &&
+    preferences.seenPeriodStart !== currentStart;
   const selected = touring
     ? (tourSteps[tourStep] ?? { place: setupPlace }).place
     : (building ?? goal ?? region);
-  useHideQuickActions(focused && (touring || selected !== null));
+  useHideQuickActions(focused && (touring || renewed || selected !== null));
 
   const list = mapFailed || (listWanted && !touring);
   useEffect(() => {
@@ -88,6 +99,8 @@ export function VillageScreen() {
           ? 'Hoş geldin! İlk gelirini ya da giderini ekle, köy hareketlensin.'
           : dragonText(village.dragon, records.goals)
       }
+      period={period}
+      startDay={startDay}
       list={list}
       onToggle={mapFailed ? undefined : () => setListWanted(!listWanted)}
     />
@@ -95,6 +108,11 @@ export function VillageScreen() {
   const close = () => setSelectedId(null);
   const panel = touring ? (
     <TourCard step={tourStep} onStep={setTourStep} onFinish={finishTour} />
+  ) : renewed ? (
+    <NewPeriodCard
+      // Yazılamazsa kart sonraki açılışta yeniden görünür, başka zararı olmaz.
+      onClose={() => update({ seenPeriodStart: currentStart }).catch(() => {})}
+    />
   ) : building ? (
     <BuildingPanel building={village.buildings[building.id]} onClose={close} />
   ) : goal ? (
@@ -142,6 +160,7 @@ export function VillageScreen() {
           {panel}
         </KeyboardAvoidingView>
       )}
+      {planning && <PlanSheet first onClose={ignore} />}
     </ThemedView>
   );
 }

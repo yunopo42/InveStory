@@ -22,12 +22,28 @@ interface FormSheetProps {
   /** Formu denetler ve kaydeder. Hata varsa `false` döner, sayfa açık kalır. */
   onSubmit: () => Promise<boolean>;
   onClose: () => void;
+  /** Verilmezse "Kaydet". */
+  submitLabel?: string;
+  /** Verilmezse "Vazgeç" ve formu kapatır. */
+  cancel?: { label: string; onPress: () => void };
+  /** Adımlı formda adım. Değişince sayfa başa döner. */
+  page?: number;
   /** Verilirse silme düğmesi çıkar; silmeden önce `question` sorulur. */
   removal?: { label: string; question: string; onConfirm: () => Promise<void> };
 }
 
 /** Bütün kayıt formlarının ortak sayfası: başlık, kaydet, vazgeç ve onaylı silme. */
-export function FormSheet({ title, picture, children, onSubmit, onClose, removal }: FormSheetProps) {
+export function FormSheet({
+  title,
+  picture,
+  children,
+  onSubmit,
+  onClose,
+  submitLabel = 'Kaydet',
+  cancel = { label: 'Vazgeç', onPress: onClose },
+  page,
+  removal,
+}: FormSheetProps) {
   const theme = useTheme();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -82,6 +98,7 @@ export function FormSheet({ title, picture, children, onSubmit, onClose, removal
             <ThemedView style={styles.sheet}>
               <KeyboardAvoidingView behavior="padding" style={styles.fill}>
                 <ScrollView
+                  key={page}
                   keyboardShouldPersistTaps="handled"
                   style={styles.fill}
                   contentContainerStyle={styles.content}>
@@ -124,9 +141,9 @@ export function FormSheet({ title, picture, children, onSubmit, onClose, removal
                       </>
                     ) : (
                       <View style={styles.buttons}>
-                        <ActionButton label="Vazgeç" disabled={busy} onPress={onClose} />
+                        <ActionButton label={cancel.label} disabled={busy} onPress={cancel.onPress} />
                         <ActionButton
-                          label="Kaydet"
+                          label={submitLabel}
                           primary
                           disabled={busy}
                           onPress={() => run(onSubmit, 'Kaydedilemedi. Tekrar dene.')}

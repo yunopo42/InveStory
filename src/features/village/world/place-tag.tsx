@@ -11,7 +11,7 @@ import { project, type Size, type View } from './camera';
 import { TAG_MIN_ZOOM, tagPoint, type Place } from './places';
 
 /** Etiketin ortalandığı kutu; kısa adlarda kenarları boştur, dokunmayı engellemez. */
-const WIDTH = 150;
+const WIDTH = 210;
 
 interface PlaceTagProps {
   place: Place;
@@ -59,7 +59,7 @@ export function PlaceTag({ place, name, detail, label, warning, view, size, onWi
           {detail === undefined ? (
             <Icon name="cloud" size={16} themeColor="textSecondary" />
           ) : (
-            <ThemedText type="label" themeColor={warning ?? 'accent'}>
+            <ThemedText type="label" numberOfLines={1} themeColor={warning ?? 'accent'}>
               {detail}
             </ThemedText>
           )}
@@ -90,6 +90,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.small,
   },
   name: {
+    maxWidth: 124,
     flexShrink: 1,
   },
 });

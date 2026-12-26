@@ -19,13 +19,14 @@ Modeller `bpy` 5.3 ile üretildi.
 # Bir ya da birkaç model
 .venv/Scripts/python tools/models/build.py assets/models market castle_lv5
 
-# Hepsi (uygulamadaki 80 dosya ve yalnızca resmi kullanılan 7 dosya, uzun sürer)
+# Hepsi (uygulamadaki 86 dosya ve yalnızca resmi kullanılan 7 dosya, uzun sürer)
 .venv/Scripts/python tools/models/build.py GEÇİCİ
 ```
 
 ## Dosyalar
 
-- `buildings.py`: on bir binanın beş seviyesi
+- `buildings.py`: büyüyen beş binanın seviyeleri, altı harcama binasının tam (`lv5`) ve bütçesiz (`new`) hâli
+- `wear.py`: harcama binalarının 4-1 arası yıpranmış hâlleri. Hepsi tam hâlden çıkar, ayrıca çizilmez
 - `scenery.py`: ada, köylü ve hedef inşaatları
 - `dragon.py`: ejderha, mağarası ve altın heykeli
 - `sky.py`: bulutlar, martı, tekne, değirmen, çevredeki adalar ve ekranlardaki uçan ada
@@ -36,6 +37,10 @@ Modeller `bpy` 5.3 ile üretildi.
 - `render/`: modellerin resimlerini çeker
 
 Arsaların ve yolların yeri `src/features/village/world/layout.json` dosyasından okunur. Yer değiştirince `island` modelini yeniden üret.
+
+## Yıpranma
+
+`wear.py` parçaları `kit.tag` ile konan adlarından tanır: `tile`, `attic`, `cone`, `plaster`, `stone`, `shutter`, `cloth`, `tent`, `goods`, `plant`, `tree`, `fence`, `animal`. Harcama binasına yeni parça eklerken uygun adı ver, yoksa yalnızca rengi solar. Ne kadar kırılacağı dosyanın başındaki dörtlü listelerdedir.
 
 ## Parça adları
 
@@ -57,6 +62,9 @@ Cüzdan, Yatırımlar, Hedefler ve Profil ekranlarındaki binalar, köydeki mode
 # Bütün modeller geçici bir klasöre, resimleri ÇIKTI klasörüne yazılır
 .venv/Scripts/python tools/models/build.py GEÇİCİ
 node tools/models/render/render.mjs GEÇİCİ ÇIKTI places
+
+# Yalnızca harcama binaları
+node tools/models/render/render.mjs GEÇİCİ ÇIKTI spending
 ```
 
 Resimleri görünmez bir Chrome çeker; başka yerdeyse yolunu `CHROME` ortam değişkeniyle ver. Kullanılan resimler `assets/images/places` içindedir ve `manifest.ts` üzerinden okunur. Yığınların ve uçan adanın modeli (`pile_*`, `base`) uygulamaya konmaz, yalnızca resmi kullanılır; `assets/models` içine kopyalama.

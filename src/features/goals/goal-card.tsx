@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { goalProgress } from '@/engine';
+import { goalProgress, neededPerPeriod, type GoalProgress } from '@/engine';
 import { useOpenEntry } from '@/shared/entry/entry-provider';
 import { structureNames } from '@/shared/finance/building-info';
 import { useFinance } from '@/shared/finance/finance-provider';
@@ -8,7 +8,7 @@ import { goalPicture } from '@/shared/finance/pictures';
 import { formatDate } from '@/shared/format/date';
 import { formatTl } from '@/shared/format/money';
 import { Spacing } from '@/shared/theme/theme';
-import type { Goal } from '@/shared/types';
+import type { Goal, Kurus } from '@/shared/types';
 import { ActionButton } from '@/shared/ui/action-button';
 import { Card } from '@/shared/ui/card';
 import { ProgressBar } from '@/shared/ui/progress-bar';
@@ -16,14 +16,14 @@ import { ThemedText } from '@/shared/ui/themed-text';
 import { Thumbnail } from '@/shared/ui/thumbnail';
 
 export function GoalCard({ goal, onEdit }: { goal: Goal; onEdit: () => void }) {
-  const { records, today } = useFinance();
+  const { records, today, startDay } = useFinance();
   const openEntry = useOpenEntry();
-  const progress = goalProgress(goal, records?.contributions ?? [], today);
+  const progress = goalProgress(goal, records?.contributions ?? []);
 
   return (
     <Card>
       <View style={styles.header}>
-        <Thumbnail picture={goalPicture(goal, records?.contributions ?? [], today)} size={104} />
+        <Thumbnail picture={goalPicture(goal, records?.contributions ?? [])} size={104} />
         <View style={styles.title}>
           <ThemedText type="heading">{goal.title}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
@@ -39,7 +39,7 @@ export function GoalCard({ goal, onEdit }: { goal: Goal; onEdit: () => void }) {
         {`${formatTl(progress.savedKurus)} / ${formatTl(goal.targetKurus)}`}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        {planText(goal, progress, today)}
+        {planText(goal, progress, neededPerPeriod(goal, progress, today, startDay))}
       </ThemedText>
       <View style={styles.buttons}>
         <ActionButton label="Düzenle" onPress={onEdit} />
@@ -53,13 +53,13 @@ export function GoalCard({ goal, onEdit }: { goal: Goal; onEdit: () => void }) {
   );
 }
 
-function planText(goal: Goal, progress: ReturnType<typeof goalProgress>, today: string): string {
+function planText(goal: Goal, progress: GoalProgress, perPeriodKurus: Kurus | null): string {
   if (progress.done) return 'Hedefine ulaştın, köydeki yapın tamamlandı.';
   if (goal.dueDate === undefined) return `${formatTl(progress.remainingKurus)} kaldı.`;
-  if (progress.monthlyKurus === null || goal.dueDate < today) {
+  if (perPeriodKurus === null) {
     return `${formatTl(progress.remainingKurus)} kaldı. Bitiş tarihi (${formatDate(goal.dueDate)}) geçti, istersen yenile.`;
   }
-  return `${formatDate(goal.dueDate)} için ayda ${formatTl(progress.monthlyKurus)} ayırman yeterli.`;
+  return `${formatDate(goal.dueDate)} için her dönem ${formatTl(perPeriodKurus)} ayırman yeterli.`;
 }
 
 const styles = StyleSheet.create({

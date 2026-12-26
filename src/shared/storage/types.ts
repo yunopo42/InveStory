@@ -7,9 +7,9 @@ import type {
   GoldPrice,
   Investment,
   Preferences,
+  SavingsTarget,
   Transaction,
   Transfer,
-  VillageState,
 } from '@/shared/types';
 
 export interface Repository<T extends { id: string }> {
@@ -29,8 +29,7 @@ export interface Snapshot {
   investments: Investment[];
   goals: Goal[];
   contributions: Contribution[];
-  /** Yalnızca kazanılmış bina seviyeleri için gerekir. */
-  village: VillageState | null;
+  targets: SavingsTarget[];
 }
 
 /** Ekranlar yalnızca bu arayüzü bilir. Supabase uygulaması da bunu karşılayacak. */
@@ -42,11 +41,7 @@ export interface Storage {
   investments: Repository<Investment>;
   goals: Repository<Goal>;
   contributions: Repository<Contribution>;
-  village: {
-    /** Henüz kaydedilmiş bir köy yoksa `null` döner. */
-    get(): Promise<VillageState | null>;
-    set(state: VillageState): Promise<void>;
-  };
+  targets: Repository<SavingsTarget>;
   preferences: {
     /** Henüz kaydedilmediyse `null` döner. */
     get(): Promise<Preferences | null>;
@@ -64,6 +59,6 @@ export interface Storage {
     get(): Promise<GoldPrice | null>;
     set(price: GoldPrice): Promise<void>;
   };
-  /** Bütün kayıtların yerine bunları koyar: yedekten yükleme ve hepsini silme. Yarıda kalmaz. */
-  replaceAll(snapshot: Snapshot): Promise<void>;
+  /** Verilen listelerin yerine bunları koyar: yedekten yükleme, kurulum ve hepsini silme. Yarıda kalmaz. */
+  replace(lists: Partial<Snapshot>): Promise<void>;
 }

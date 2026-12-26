@@ -6,6 +6,7 @@ import { useOpenEntry } from '@/shared/entry/entry-provider';
 import { useFinance } from '@/shared/finance/finance-provider';
 import { buildingPicture } from '@/shared/finance/pictures';
 import { formatTl } from '@/shared/format/money';
+import { TargetCard } from '@/shared/plan/target-card';
 import { Spacing } from '@/shared/theme/theme';
 import type { Account } from '@/shared/types';
 import { ActionButton } from '@/shared/ui/action-button';
@@ -18,21 +19,21 @@ import { ThemedText } from '@/shared/ui/themed-text';
 
 import { AccountForm } from './account-form';
 import { AccountList } from './account-list';
-import { monthLedger } from './ledger';
+import { periodLedger } from './ledger';
 import { LedgerList } from './ledger-list';
-import { MonthSummary } from './month-summary';
+import { PeriodSummary } from './period-summary';
 
 export function WalletScreen() {
-  const { records, balances, summary, village, month: currentMonth } = useFinance();
+  const { records, balances, summary, village, period: currentPeriod, startDay } = useFinance();
   const openEntry = useOpenEntry();
-  /** `null` ise içinde bulunulan ay; ay değişince ekran da onunla ilerler. */
-  const [chosenMonth, setChosenMonth] = useState<string | null>(null);
+  /** `null` ise içinde bulunulan dönem; yenisi başlayınca ekran da onunla ilerler. */
+  const [chosenPeriod, setChosenPeriod] = useState<string | null>(null);
   const [editing, setEditing] = useState<Account | 'new' | null>(null);
 
   if (!records || !summary) return <LoadStatus />;
 
-  const month = chosenMonth ?? currentMonth;
-  const days = monthLedger(records.transactions, records.transfers, month);
+  const period = chosenPeriod ?? currentPeriod;
+  const days = periodLedger(records.transactions, records.transfers, period, startDay);
 
   return (
     <SceneScreen
@@ -49,20 +50,23 @@ export function WalletScreen() {
         { picture: pilePictures.currency, right: -1.8, depth: -0.8, scale: 0.4 },
       ]}>
       <Appear order={0}>
-        <AccountList balances={balances} onSelect={setEditing} onAdd={() => setEditing('new')} />
+        <TargetCard building="bank" />
       </Appear>
       <Appear order={1}>
-        <MonthSummary
-          transactions={records.transactions}
-          month={month}
-          latest={currentMonth}
-          onChange={setChosenMonth}
-        />
+        <AccountList balances={balances} onSelect={setEditing} onAdd={() => setEditing('new')} />
       </Appear>
       <Appear order={2}>
+        <PeriodSummary
+          transactions={records.transactions}
+          period={period}
+          latest={currentPeriod}
+          onChange={setChosenPeriod}
+        />
+      </Appear>
+      <Appear order={3}>
         {days.length === 0 ? (
           <Card>
-            <ThemedText>Bu ay kayıt yok. İlk gelirini ya da giderini ekle, köyün canlansın.</ThemedText>
+            <ThemedText>Bu dönemde kayıt yok. İlk gelirini ya da giderini ekle, köyün canlansın.</ThemedText>
             <View style={styles.buttons}>
               <ActionButton label="Gelir ekle" onPress={() => openEntry({ kind: 'income' })} />
               <ActionButton label="Gider ekle" primary onPress={() => openEntry({ kind: 'expense' })} />

@@ -1,8 +1,16 @@
-import { addMonths, spendingSummary, type AccountBalance, type MoneySummary } from '@/engine';
+import {
+  addPeriods,
+  isInPeriod,
+  savedAmounts,
+  spendingSummary,
+  targetProgress,
+  type AccountBalance,
+  type MoneySummary,
+} from '@/engine';
 import { categoryLabels, incomeSourceLabels } from '@/shared/finance/categories';
-import type { FinanceRecords } from '@/shared/finance/finance-provider';
 import { formatTl } from '@/shared/format/money';
-import type { BuildingType, IncomeSource, Kurus, MonthString } from '@/shared/types';
+import type { Snapshot } from '@/shared/storage';
+import type { BuildingType, DateString, IncomeSource, Kurus, PeriodKey } from '@/shared/types';
 
 export interface Stat {
   label: string;
@@ -10,10 +18,12 @@ export interface Stat {
 }
 
 interface StatInput {
-  records: FinanceRecords;
+  records: Snapshot;
   balances: readonly AccountBalance[];
   summary: MoneySummary;
-  month: MonthString;
+  period: PeriodKey;
+  startDay: number;
+  today: DateString;
 }
 
 const MAX_ROWS = 4;
@@ -21,13 +31,19 @@ const MAX_ROWS = 4;
 /** Binanın kartında görünen sayılar. Hepsi kullanıcının kayıtlarından gelir. */
 export function buildingStats(
   type: BuildingType,
-  { records, balances, summary, month }: StatInput
+  { records, balances, summary, period, startDay, today }: StatInput
 ): Stat[] {
+  const targetRow = (building: 'bank' | 'investment'): Stat[] => {
+    const amount = savedAmounts(records)[building];
+    const { target } = targetProgress(building, records.targets, amount, today);
+    return target ? [{ label: 'Hedef', value: formatTl(target.targetKurus) }] : [];
+  };
+
   switch (type) {
     case 'castle':
       return [
-        { label: 'Bu ay gelir', value: formatTl(summary.incomeKurus) },
-        { label: 'Bu ay gider', value: formatTl(summary.expenseKurus) },
+        { label: 'Bu dönem gelir', value: formatTl(summary.incomeKurus) },
+        { label: 'Bu dönem gider', value: formatTl(summary.expenseKurus) },
         { label: 'Serbest para', value: formatTl(summary.freeKurus) },
         { label: 'Net varlık', value: formatTl(summary.netWorthKurus) },
       ];
@@ -42,6 +58,7 @@ export function buildingStats(
         ...shown,
         ...(hidden > 0 ? [{ label: 'Diğer hesaplar', value: `${hidden} hesap` }] : []),
         ...(rows.length > 1 ? [{ label: 'Toplam', value: formatTl(summary.cashKurus) }] : []),
+        ...targetRow('bank'),
       ];
     }
     case 'treasury':
@@ -56,27 +73,30 @@ export function buildingStats(
         { label: 'Yatırılan para', value: formatTl(summary.investedKurus) },
         { label: 'Girdiğin bugünkü değer', value: formatTl(summary.investmentValueKurus) },
         { label: 'Satılmamış kâr / zarar', value: formatTl(summary.unrealizedKurus) },
+        ...targetRow('investment'),
       ];
     case 'farm': {
       const sources = new Map<IncomeSource, Kurus>();
       for (const item of records.transactions) {
-        if (item.type !== 'income' || !item.date.startsWith(month)) continue;
+        if (item.type !== 'income' || !isInPeriod(item.date, period, startDay)) continue;
         const source = item.incomeSource ?? 'other';
         sources.set(source, (sources.get(source) ?? 0) + item.amountKurus);
       }
       const top = [...sources].sort((a, b) => b[1] - a[1]).slice(0, MAX_ROWS - 1);
       return [
         ...top.map(([source, amount]) => ({ label: incomeSourceLabels[source], value: formatTl(amount) })),
-        { label: 'Bu ay toplam gelir', value: formatTl(summary.incomeKurus) },
+        { label: 'Bu dönem toplam gelir', value: formatTl(summary.incomeKurus) },
       ];
     }
     default: {
-      const last = spendingSummary(type, records.transactions, records.budgets, addMonths(month, -1));
-      const now = spendingSummary(type, records.transactions, records.budgets, month);
+      const inPeriod = (value: PeriodKey) =>
+        spendingSummary(type, records.transactions, records.budgets, value, startDay);
+      const last = inPeriod(addPeriods(period, -1));
+      const now = inPeriod(period);
       return [
-        { label: `Bu ay ${categoryLabels[type].toLocaleLowerCase('tr')}`, value: formatTl(now.spentKurus) },
+        { label: `Bu dönem ${categoryLabels[type].toLocaleLowerCase('tr')}`, value: formatTl(now.spentKurus) },
         ...(now.budgetKurus === null ? [] : [{ label: 'Bütçe', value: formatTl(now.budgetKurus) }]),
-        { label: 'Geçen ay', value: formatTl(last.spentKurus) },
+        { label: 'Geçen dönem', value: formatTl(last.spentKurus) },
       ];
     }
   }

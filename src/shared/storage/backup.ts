@@ -4,23 +4,20 @@ import {
   currencyLabels,
   incomeSourceLabels,
 } from '@/shared/finance/categories';
-import { buildingInfo, structureNames } from '@/shared/finance/building-info';
+import { structureNames } from '@/shared/finance/building-info';
 import { isDateString } from '@/shared/format/date';
 import type {
   Account,
   Budget,
-  BuildingLevel,
-  BuildingState,
-  BuildingType,
   Contribution,
   Goal,
   Investment,
   InvestmentKind,
   Preferences,
+  SavingsTarget,
   Timestamp,
   Transaction,
   Transfer,
-  VillageState,
 } from '@/shared/types';
 
 import type { Snapshot } from './types';
@@ -31,25 +28,13 @@ const VERSION = 1;
 export interface Backup {
   createdAt: Timestamp;
   villageName: string;
+  periodStartDay: number;
   snapshot: Snapshot;
 }
 
 /** Bütün kayıtların okunabilir metni (JSON). */
-export function writeBackup({ createdAt, villageName, snapshot }: Backup): string {
-  const { village, ...records } = snapshot;
-  const levels = village && Object.values(village.buildings).map(({ type, level }) => [type, level]);
-  return JSON.stringify(
-    {
-      app: APP,
-      version: VERSION,
-      createdAt,
-      villageName,
-      ...records,
-      levels: levels && Object.fromEntries(levels),
-    },
-    null,
-    2
-  );
+export function writeBackup({ snapshot, ...rest }: Backup): string {
+  return JSON.stringify({ app: APP, version: VERSION, ...rest, ...snapshot }, null, 2);
 }
 
 export type BackupResult = { backup: Backup; error?: undefined } | { backup: null; error: string };
@@ -111,6 +96,7 @@ const budget: Shape<Budget> = {
   category: oneOf(categoryLabels),
   limitKurus: positive,
   month,
+  ended: optional((value) => value === true),
 };
 const investment: Shape<Investment> = {
   id: text,
@@ -133,6 +119,14 @@ const goal: Shape<Goal> = {
 };
 const contribution: Shape<Contribution> = { id: text, goalId: text, amountKurus: amount, date: day };
 
+const target: Shape<SavingsTarget> = {
+  id: text,
+  building: oneOf({ bank: true, investment: true }),
+  targetKurus: positive,
+  fromKurus: amount,
+  since: day,
+};
+
 class Broken extends Error {}
 
 /** Yalnızca bilinen alanları alır; biri bile bozuksa ya da kimlikler tekrarlıyorsa yedek reddedilir. */
@@ -151,22 +145,6 @@ function readList<T extends { id: string }>(value: unknown, shape: Shape<T>): T[
   return items;
 }
 
-/** Köy kayıtlardan yeniden hesaplanır, buradan yalnızca kazanılmış seviyeler kullanılır. */
-function readLevels(value: unknown, createdAt: Timestamp): VillageState | null {
-  if (value === null || value === undefined) return null;
-  const levels = value as Record<string, unknown>;
-  const buildings = (Object.keys(buildingInfo) as BuildingType[]).map((type): BuildingState => {
-    const level = levels[type];
-    if (!Number.isInteger(level) || (level as number) < 1 || (level as number) > 5) throw new Broken();
-    return { type, level: level as BuildingLevel, status: 'on-track', next: null };
-  });
-  return {
-    buildings: Object.fromEntries(buildings.map((item) => [item.type, item])) as VillageState['buildings'],
-    dragon: { mood: 'calm' },
-    updatedAt: createdAt,
-  };
-}
-
 /** Seçilen dosyayı baştan sona denetler; geçerli değilse mevcut kayıtlara hiç dokunulmaz. */
 export function readBackup(content: string): BackupResult {
   let data: Record<string, unknown>;
@@ -180,12 +158,17 @@ export function readBackup(content: string): BackupResult {
     return { backup: null, error: 'Bu yedek uygulamanın daha yeni bir sürümüyle alınmış.' };
   }
   try {
-    const { createdAt, villageName } = data;
+    // Hedef ve dönem, bunlar eklenmeden önce alınmış yedeklerde yoktur.
+    const { createdAt, villageName, periodStartDay = 1, targets = [] } = data;
     if (typeof createdAt !== 'string' || !day(createdAt.slice(0, 10))) throw new Broken();
+    if (!isStartDay(periodStartDay)) throw new Broken();
+    const savings = readList(targets, target);
+    if (savings.some((item) => item.targetKurus <= item.fromKurus)) throw new Broken();
     return {
       backup: {
         createdAt,
         villageName: readVillageName(villageName),
+        periodStartDay,
         snapshot: {
           accounts: readList(data.accounts, account),
           transactions: readList(data.transactions, transaction),
@@ -194,7 +177,7 @@ export function readBackup(content: string): BackupResult {
           investments: readList(data.investments, investment),
           goals: readList(data.goals, goal),
           contributions: readList(data.contributions, contribution),
-          village: readLevels(data.levels, createdAt),
+          targets: savings,
         },
       },
     };
@@ -202,6 +185,10 @@ export function readBackup(content: string): BackupResult {
     if (!(error instanceof Broken)) throw error;
     return { backup: null, error: 'Yedek dosyası bozuk, içindeki bir kayıt okunamadı.' };
   }
+}
+
+function isStartDay(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 31;
 }
 
 export const VILLAGE_NAME_LIMIT = 24;
@@ -219,5 +206,5 @@ export const emptySnapshot: Snapshot = {
   investments: [],
   goals: [],
   contributions: [],
-  village: null,
+  targets: [],
 };

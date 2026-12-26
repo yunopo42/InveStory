@@ -9,17 +9,24 @@ import dragon  # noqa: E402
 import scenery  # noqa: E402
 import sky  # noqa: E402
 import treasure  # noqa: E402
-from buildings import BUILDINGS  # noqa: E402
+import wear  # noqa: E402
+from buildings import GROWING, SPENDING  # noqa: E402
 
 SIZES = {'castle': 6.0, 'farm': 4.6, 'investment': 5.2}
 
 
 def jobs(out):
     todo = {}
-    for kind, draw in BUILDINGS.items():
+    for kind, draw in GROWING.items():
         for level in range(1, 6):
             todo[f'{kind}_lv{level}'] = lambda k=kind, d=draw, l=level: bake.static_model(
                 f'{out}/{k}_lv{l}.glb', lambda: d(l), SIZES.get(k, 4.2), 0.2)
+    for seed, (kind, draw) in enumerate(SPENDING.items()):
+        forms = {'new': lambda d=draw: d(False), 'lv5': lambda d=draw: d(True)}
+        for level in range(1, 5):
+            forms[f'lv{level}'] = lambda d=draw, l=level, s=seed: wear.worn(lambda: d(True), l, s, 1 if s % 2 else -1)
+        for form, model in forms.items():
+            todo[f'{kind}_{form}'] = lambda k=kind, f=form, m=model: bake.static_model(f'{out}/{k}_{f}.glb', m, 4.2, 0.2)
     for kind, draw in scenery.GOALS.items():
         for stage in range(1, 6):
             todo[f'goal_{kind}_{stage}'] = lambda k=kind, d=draw, n=stage: bake.static_model(

@@ -1,13 +1,11 @@
 import { useState } from 'react';
 
-import { addMonths, spendingSummary } from '@/engine';
+import { addPeriods, budgetFor, spendingSummary, withBudget } from '@/engine';
 import { categoryLabels } from '@/shared/finance/categories';
 import { useFinance } from '@/shared/finance/finance-provider';
 import { categoryPicture } from '@/shared/finance/pictures';
-import { formatMonth } from '@/shared/format/date';
-import { newId } from '@/shared/format/id';
 import { formatTl, readAmount, toAmountInput } from '@/shared/format/money';
-import type { TransactionCategory } from '@/shared/types';
+import type { Kurus, TransactionCategory } from '@/shared/types';
 import { AmountField } from '@/shared/ui/form-field';
 import { FormSheet } from '@/shared/ui/form-sheet';
 import { ThemedText } from '@/shared/ui/themed-text';
@@ -17,17 +15,18 @@ interface BudgetFormProps {
   onClose: () => void;
 }
 
-/** Bir kategorinin bu ayki sınırı. Aynı ay ve kategori için tek bütçe olur. */
+/** Bir kategorinin bu dönemden başlayarak geçerli sınırı. Önceki dönemlerin bütçesi değişmez. */
 export function BudgetForm({ category, onClose }: BudgetFormProps) {
-  const { records, month, village, save, remove } = useFinance();
-  const budget = records?.budgets.find((item) => item.category === category && item.month === month);
-  const [id] = useState(() => budget?.id ?? newId('bud'));
+  const { records, period, startDay, village, replace } = useFinance();
+  const budgets = records?.budgets ?? [];
+  const budget = budgetFor(category, budgets, period);
   const [limit, setLimit] = useState(budget ? toAmountInput(budget.limitKurus) : '');
   const [error, setError] = useState<string | undefined>();
 
   const spentIn = (value: string) =>
-    spendingSummary(category, records?.transactions ?? [], [], value).spentKurus;
-  const lastMonth = addMonths(month, -1);
+    formatTl(spendingSummary(category, records?.transactions ?? [], [], value, startDay).spentKurus);
+  const write = (limitKurus: Kurus | null) =>
+    replace({ budgets: withBudget(budgets, category, period, limitKurus) });
 
   const submit = async () => {
     const amount = readAmount(limit);
@@ -35,7 +34,7 @@ export function BudgetForm({ category, onClose }: BudgetFormProps) {
       setError(amount.error);
       return false;
     }
-    await save('budgets', { id, category, month, limitKurus: amount.kurus });
+    await write(amount.kurus);
     return true;
   };
 
@@ -46,18 +45,20 @@ export function BudgetForm({ category, onClose }: BudgetFormProps) {
       onSubmit={submit}
       onClose={onClose}
       removal={
-        budget && {
-          label: 'Bütçeyi kaldır',
-          question: 'Bu ayın bütçesi kaldırılsın mı? Harcama kayıtların silinmez.',
-          onConfirm: () => remove('budgets', budget.id),
-        }
+        budget
+          ? {
+              label: 'Bütçeyi kaldır',
+              question: 'Bu dönemden başlayarak bütçe kaldırılsın mı? Harcama kayıtların silinmez.',
+              onConfirm: () => write(null),
+            }
+          : undefined
       }>
       <ThemedText type="small" themeColor="textSecondary">
-        {`${formatMonth(month)} ayında ${formatTl(spentIn(month))} harcadın. Geçen ay ${formatTl(spentIn(lastMonth))} harcamıştın.`}
+        {`Bu dönem ${spentIn(period)} harcadın. Geçen dönem ${spentIn(addPeriods(period, -1))} harcamıştın.`}
       </ThemedText>
       <AmountField
         main
-        label="Aylık sınır (TL)"
+        label="Dönemlik sınır (TL)"
         value={limit}
         onChangeText={(value) => {
           setLimit(value);

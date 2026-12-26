@@ -10,11 +10,11 @@ export function dragonText({ mood, goalId, category }: DragonState, goals: reado
     case 'excited':
       return goal ? `"${goal}" için para ayırdın, inşaat ilerliyor.` : 'Hedefine para ayırdın, inşaat ilerliyor.';
     case 'happy':
-      return 'Bu ay köyde işler yolunda.';
+      return 'Bu dönem köyde işler yolunda.';
     case 'concerned':
       return category
-        ? `${categoryLabels[category]} bu ay koyduğun sınırı geçti. İstersen birlikte bakalım.`
-        : 'Bir kategori bu ay sınırını geçti. İstersen birlikte bakalım.';
+        ? `${categoryLabels[category]} bu dönem koyduğun sınırı geçti. İstersen birlikte bakalım.`
+        : 'Bir kategori bu dönem sınırını geçti. İstersen birlikte bakalım.';
     case 'tired':
       return 'Hesapların toplamı eksiye düşmüş. Eksik kalan bir gelir kaydı olabilir mi?';
     case 'calm':

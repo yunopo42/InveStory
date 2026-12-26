@@ -7,10 +7,11 @@ Köy ekranı `useFinance()` içindeki hazır `VillageState`'i çizer, para hesap
 ## Dosyalar
 
 - `village-screen.tsx`: Köy sekmesi. Harita, üstteki özet ve seçilen yerin kartı
-- `village-header.tsx`: köyün adı, serbest para ve ejderhanın sözü
+- `village-header.tsx`: köyün adı, serbest para, ejderhanın sözü ve dönemin kalan günü
+- `new-period-card.tsx`: yeni dönem başlayınca bir kez çıkan özet. İlk kurulum `@/shared/plan/plan-sheet` içindedir
 - `tour-card.tsx`, `tour-steps.ts`: ilk açılıştaki tanıtım. Profil ekranı bunu `/?tour=1` ile yeniden başlatır
 - `building-panel.tsx`, `goal-panel.tsx`, `region-panel.tsx`, `place-panel.tsx`: dokunulan yerin kartı
-- `level-hint.ts`: sonraki seviyenin açıklaması. Bina adları `@/shared/finance/building-info` içindedir
+- `level-hint.ts`: seviyenin ne zaman değişeceği. Bina adları `@/shared/finance/building-info` içindedir
 - `building-stats.ts`: karttaki sayılar
 - `dragon-text.ts`: ejderhanın sözleri. Suçlayan ya da korkutan cümle yazılmaz
 - `building-list.tsx`: 3D açılamayınca ya da liste düğmesine basınca görünen köy
@@ -30,6 +31,7 @@ Köy ekranı `useFinance()` içindeki hazır `VillageState`'i çizer, para hesap
 | `materials.ts` | Gündüz ve gece renkleri, bayrak renkleri |
 | `read-model.ts`, `models.ts` | `.glb` dosyalarını okuma |
 
+- Bütçesi olmayan harcama binası hurda değil, küçük ve sağlam görünür (`newBuildingModels`).
 - Zeminde +x sağ öne, +y sağ arkaya gider; three ekseninde karşılığı `(x, yükseklik, -y)`.
 - Sahne React'ten bağımsızdır. Ekran yalnızca `setVillage`, `setGoals`, `select` ve `play` çağırır.
 - Köyde her yapı türünden (gemi, kule, heykel) en fazla iki hedef görünür, önce devam edenler. Hepsi Hedefler sekmesindedir.

@@ -4,8 +4,8 @@
 
 ```
 src/app          rotalar, mantık içermez
-src/features     ekranlar: village, wallet, investments, goals, auth
-src/shared       tipler, depolama, veri sağlayıcı, işlem formları, tema, ortak bileşenler
+src/features     ekranlar: village, wallet, investments, goals, history, auth
+src/shared       tipler, depolama, veri sağlayıcı, işlem formları, kurulum, tema, ortak bileşenler
 src/engine       para ve köy kuralları, saf TypeScript
 ```
 
@@ -23,6 +23,12 @@ Form → FinanceProvider → storage → engine → VillageState → 3D sahne
 1. Form, kaydı `useFinance()` üzerinden verir.
 2. Sağlayıcı kaydı depolamaya yazar, listeleri yeniler ve `calculateVillage` çalıştırır.
 3. Aynı anda köy olayı kuyruğuna bir olay düşer. Köy ekranda değilse olay bekler, açılınca oynar.
+
+## Dönem
+
+Kayıtlar tarih taşır, dönem taşımaz. Dönem, seviye ve geçmiş raporları her seferinde kayıtlardan hesaplanır; hiçbiri saklanmaz. Dönemin başlangıç günü değişince ya da eski bir kayıt düzeltilince geçmiş de kendiliğinden düzelir.
+
+Saklanan üç şey vardır: başlangıç günü (tercih), bütçeler ve banka ile yatırım hedefleri (`targets`).
 
 ## Para kuralları
 
@@ -63,7 +69,7 @@ Bugün AsyncStorage, `investory:<liste adı>` anahtarlarıyla. Ekranlar bunu bil
 
 ## Yedek
 
-`src/shared/storage/backup.ts` bütün kayıtları tek bir JSON dosyasına yazar. Dosya geri yüklenirken her alan denetlenir; tek bir kayıt bile bozuksa dosyanın tamamı reddedilir ve cihazdaki kayıtlara dokunulmaz. Dosya şifreli değildir, kullanıcı güvendiği bir yerde saklamalıdır.
+`src/shared/storage/backup.ts` bütün kayıtları tek bir JSON dosyasına yazar. Dosya geri yüklenirken her alan denetlenir; tek bir kayıt bile bozuksa dosyanın tamamı reddedilir ve cihazdaki kayıtlara dokunulmaz. Dosya şifreli değildir, kullanıcı güvendiği bir yerde saklamalıdır. Dönem kuralından önce alınmış yedekler de açılır, eksik seçimleri kurulum ekranı sorar.
 
 ## Kararların bedeli
 

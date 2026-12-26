@@ -2,14 +2,13 @@ import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { goalPictures } from '@/assets/images/places/manifest';
-import { addMonths, goalProgress, spendingSummary } from '@/engine';
+import { goalProgress, spendingSummary } from '@/engine';
 import { categories } from '@/shared/finance/categories';
 import { useFinance } from '@/shared/finance/finance-provider';
 import { goalPicture } from '@/shared/finance/pictures';
-import { formatMonth } from '@/shared/format/date';
-import { newId } from '@/shared/format/id';
+import { formatPeriod } from '@/shared/format/date';
 import { Spacing } from '@/shared/theme/theme';
-import type { Contribution, DateString, Goal, TransactionCategory } from '@/shared/types';
+import type { Contribution, Goal, TransactionCategory } from '@/shared/types';
 import { ActionButton } from '@/shared/ui/action-button';
 import { Appear } from '@/shared/ui/appear';
 import { Card } from '@/shared/ui/card';
@@ -25,27 +24,13 @@ import { GoalCard } from './goal-card';
 import { GoalForm } from './goal-form';
 
 export function GoalsScreen() {
-  const { records, summary, month, today, save } = useFinance();
+  const { records, summary, period, startDay } = useFinance();
   const [editingGoal, setEditingGoal] = useState<Goal | 'new' | null>(null);
   const [editingBudget, setEditingBudget] = useState<TransactionCategory | null>(null);
-  const [copyFailed, setCopyFailed] = useState(false);
 
   if (!records || !summary) return <LoadStatus />;
 
   const { goals, budgets, transactions, contributions } = records;
-  const lastMonth = addMonths(month, -1);
-  const lastBudgets = budgets.filter((item) => item.month === lastMonth);
-  const hasBudget = budgets.some((item) => item.month === month);
-
-  const copyLastMonth = async () => {
-    setCopyFailed(false);
-    try {
-      for (const budget of lastBudgets) await save('budgets', { ...budget, id: newId('bud'), month });
-    } catch {
-      setCopyFailed(true);
-    }
-  };
-
   return (
     <SceneScreen
       title="Hedefler"
@@ -57,7 +42,7 @@ export function GoalsScreen() {
           ? 'Hedeflerine ayırdığın para. Hesabında durur, harcanmış sayılmaz.'
           : 'İnşaat alanı ilk hedefini bekliyor.'
       }
-      stage={goalStage(goals, contributions, today)}>
+      stage={goalStage(goals, contributions)}>
       {goals.length === 0 ? (
         <Appear order={0}>
           <Card>
@@ -83,22 +68,16 @@ export function GoalsScreen() {
       <Appear order={goals.length + 1}>
         <Card style={styles.budgets}>
           <ThemedText type="heading" accessibilityRole="header">
-            {`${formatMonth(month)} bütçesi`}
+            {startDay === 1 ? `${formatPeriod(period, startDay)} bütçesi` : 'Dönem bütçesi'}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Sınır koymak için kategoriye dokun. Bütçe içinde kapattığın her ay o binayı geliştirir.
+            {`${startDay === 1 ? '' : `${formatPeriod(period, startDay)}. `}Sınır koymak için kategoriye dokun. Bina her dönem 5. seviyeden başlar, harcadıkça yıpranır. Bütçen sonraki dönemlerde de geçerli kalır.`}
           </ThemedText>
-          {!hasBudget && lastBudgets.length > 0 && (
-            <ActionButton label="Geçen ayın bütçesini kullan" primary onPress={copyLastMonth} />
-          )}
-          {copyFailed && (
-            <ThemedText themeColor="danger">Bütçe kopyalanamadı. Tekrar dene.</ThemedText>
-          )}
           {categories.map((category) => (
             <BudgetRow
               key={category}
               category={category}
-              summary={spendingSummary(category, transactions, budgets, month)}
+              summary={spendingSummary(category, transactions, budgets, period, startDay)}
               onPress={() => setEditingBudget(category)}
             />
           ))}
@@ -119,16 +98,12 @@ export function GoalsScreen() {
 }
 
 /** Adada en çok üç yapı: önce süren inşaatlar, sonra tamamlananlar. */
-function goalStage(
-  goals: readonly Goal[],
-  contributions: readonly Contribution[],
-  today: DateString
-): StageItem[] {
+function goalStage(goals: readonly Goal[], contributions: readonly Contribution[]): StageItem[] {
   if (goals.length === 0) return [{ picture: goalPictures.tower[0], scale: 1.1 }];
-  const isDone = (goal: Goal) => goalProgress(goal, contributions, today).done;
+  const isDone = (goal: Goal) => goalProgress(goal, contributions).done;
   const shown = [...goals.filter((goal) => !isDone(goal)), ...goals.filter(isDone)].slice(0, 3);
   return shown.map((goal, index) => ({
-    picture: goalPicture(goal, contributions, today),
+    picture: goalPicture(goal, contributions),
     ...STAGE_SPOTS[shown.length - 1][index],
   }));
 }
