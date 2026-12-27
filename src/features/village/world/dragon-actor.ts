@@ -1,16 +1,18 @@
-import { BufferGeometry, Float32BufferAttribute, Group, Mesh, type Object3D } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, type Object3D } from 'three';
 
 import type { DragonMood } from '@/shared/types';
 
-import { Flight, PATROL_COUNT, turnBetween, type Spot } from './flight';
+import { Flight, FROM_DEN, PATROLS, TO_DEN, turnBetween, type Spot } from './flight';
 import type { WorldMaterials } from './materials';
 import { createModel, type MeshPart } from './models';
 
 const SCALE = 1.5;
 /** Otururken kameraya bakar. */
 const FACING_CAMERA = Math.PI / 4;
-/** Açılışta uçuşun bu kadarını bitirmiş görünür, yuvasına konmak üzeredir. */
+/** Açılışta uçuşun bu kadarını bitirmiş görünür, kaleye konmak üzeredir. */
 const COMING_HOME = 0.58;
+/** İninde kaldığı saniye. */
+const DEN_SECONDS = 4.5;
 /** Köy açıldıktan sonra ilk turuna kadar geçen saniye. */
 const FIRST_PATROL = 14;
 /** Gölge çimin ve yolun üstünde görünsün. */
@@ -19,6 +21,8 @@ const SHADOW_HEIGHT = 0.035;
 const LEAN = 0.72;
 /** Uçarken iki kanat çırpma arasındaki süzülme (saniye). */
 const GLIDE = { every: 3.4, rest: 1.7 };
+/** Uyanıkken oturduğu yerde bu kadar saniyede bir kanatlarını açıp çırpar. */
+const STRETCH = { every: 5, seconds: 2 };
 
 interface Manner {
   /** Soluk hızı (saniyedeki tur) ve başın eğikliği (artı öne eğer). */
@@ -42,7 +46,10 @@ const manners: Record<DragonMood, Manner> = {
   celebrating: { breath: 0.55, headTilt: -0.12, wings: 1, eyesClosed: false, hopAfter: null, patrolAfter: 20 },
 };
 
-/** Köyün ejderhası: ruh hâline göre soluk alır, zıplar, arada kalkıp köyün üstünde bir tur atar. */
+/**
+ * Köyün ejderhası: Kale'nin kulesinde nöbet tutar, ruh hâline göre soluk alır, arada köyün üstünde
+ * bir tur atar. Yatırım yapılınca Ejderha Adası'ndaki inine uğrar.
+ */
 export class DragonActor {
   readonly group = new Group();
   /** Uçarken yere düşen gölgesi. Ejderhayla birlikte dönmesin diye ayrı durur. */
@@ -53,7 +60,12 @@ export class DragonActor {
   private rest = 3;
   /** Süren hareketin başından beri geçen saniye. */
   private hop: number | null = null;
-  private flight: { path: Flight; seconds: number } | null = null;
+  private flight: { path: Flight; seconds: number; to: Spot } | null = null;
+  /** Konduğu yer. */
+  private at: Spot;
+  /** İninde kalacağı süre; kaledeyse `null`. */
+  private denSeconds: number | null = null;
+  private wantsDen = false;
   private untilPatrol = FIRST_PATROL;
   private patrols = 0;
   private wings = 0.5;
@@ -64,9 +76,11 @@ export class DragonActor {
   constructor(
     parts: readonly MeshPart[],
     materials: WorldMaterials,
-    private readonly home: Spot,
+    private home: Spot,
+    private readonly den: Spot,
     private readonly still: boolean
   ) {
+    this.at = home;
     const model = createModel(parts, materials);
     this.parts = Object.fromEntries(model.children.map((part) => [part.name, part]));
     this.group.add(model);
@@ -85,26 +99,69 @@ export class DragonActor {
     if (this.still) this.update(0);
   }
 
+  /** Kale büyüyünce kulesi de yükselir. */
+  setHome(home: Spot): void {
+    if (this.at === this.home && this.flight === null) this.at = home;
+    this.home = home;
+    if (this.still) this.update(0);
+  }
+
+  /** İnine uçar, yatırımın konduğunu görür ve kaleye döner. */
+  visitDen(): void {
+    if (!this.still) this.wantsDen = true;
+  }
+
   /** Olumlu bir hareket olunca yerinde sevinir. */
   cheer(): void {
     if (!this.still && this.flight === null) this.hop = 0;
   }
 
   celebrate(): void {
-    if (!this.still && this.flight === null) this.takeOff();
+    if (!this.still && this.flight === null && this.at === this.home) this.takeOff();
   }
 
-  /** Köyün üstünden süzülüp yuvasına konar. */
+  /** Köyün üstünden süzülüp kaleye konar. */
   comeHome(): void {
     if (this.still) return;
     this.takeOff();
     if (this.flight) this.flight.seconds = this.flight.path.seconds * COMING_HOME;
   }
 
+  /** Köyün üstünde bir tur. */
   private takeOff(): void {
-    this.hop = null;
-    this.flight = { path: new Flight(this.home, this.patrols % PATROL_COUNT), seconds: 0 };
+    this.fly(PATROLS[this.patrols % PATROLS.length], this.home);
     this.patrols += 1;
+  }
+
+  private fly(stops: (typeof PATROLS)[number], to: Spot): void {
+    this.hop = null;
+    this.flight = { path: new Flight(this.at, stops, to), seconds: 0, to };
+  }
+
+  /** Yerdeyken sıradaki uçuşa karar verir. */
+  private decide(delta: number, manner: Manner): void {
+    if (this.denSeconds !== null) {
+      this.denSeconds -= delta;
+      if (this.wantsDen) this.denSeconds = DEN_SECONDS;
+      this.wantsDen = false;
+      if (this.denSeconds <= 0) {
+        this.denSeconds = null;
+        this.fly(FROM_DEN, this.home);
+      }
+      return;
+    }
+    this.rest -= delta;
+    this.untilPatrol -= delta;
+    if (this.wantsDen) {
+      this.wantsDen = false;
+      this.fly(TO_DEN, this.den);
+    } else if (manner.patrolAfter !== null && this.untilPatrol <= 0) {
+      this.untilPatrol = manner.patrolAfter;
+      this.takeOff();
+    } else if (manner.hopAfter !== null && this.rest <= 0) {
+      this.rest = manner.hopAfter;
+      this.hop = 0;
+    }
   }
 
   update(delta: number): void {
@@ -115,17 +172,7 @@ export class DragonActor {
     this.wings += (manner.wings - this.wings) * ease;
     this.tilt += (manner.headTilt - this.tilt) * ease;
 
-    if (this.hop === null && this.flight === null && !this.still) {
-      this.rest -= delta;
-      this.untilPatrol -= delta;
-      if (manner.patrolAfter !== null && this.untilPatrol <= 0) {
-        this.untilPatrol = manner.patrolAfter;
-        this.takeOff();
-      } else if (manner.hopAfter !== null && this.rest <= 0) {
-        this.rest = manner.hopAfter;
-        this.hop = 0;
-      }
-    }
+    if (this.hop === null && this.flight === null && !this.still) this.decide(delta, manner);
 
     const breath = Math.sin(this.time * manner.breath * Math.PI * 2);
     const { body, head, tail, eyes_open: open, eyes_closed: closed } = this.parts;
@@ -139,7 +186,7 @@ export class DragonActor {
 
     let flap = breath * 0.05;
     let spread = this.wings;
-    let { x, y, z } = this.home;
+    let { x, y, z } = this.at;
     let turn = FACING_CAMERA;
     let bank = 0;
     let pitch = 0;
@@ -151,14 +198,20 @@ export class DragonActor {
       const part = Math.min(1, seconds / path.seconds);
       const pose = path.at(part);
       ({ x, y, z, bank, pitch, airborne } = pose);
-      // Yuvada kameraya bakar; kalkarken gideceği yöne, konarken yine kameraya döner.
+      // Konduğu yerde kameraya bakar; kalkarken gideceği yöne, konarken yine kameraya döner.
       turn = FACING_CAMERA + turnBetween(FACING_CAMERA, pose.heading) * airborne;
       spread = 1;
       // Kalkışta, inişte ve yükselirken kanat çırpar; arada süzülür.
       const gliding = airborne === 1 && pitch > -0.12 && seconds % GLIDE.every > GLIDE.every - GLIDE.rest;
       this.effort += ((gliding ? 0.12 : 1) - this.effort) * (1 - Math.exp(-delta * 5));
       flap = Math.sin(seconds * 8.5) * 0.6 * this.effort - (1 - this.effort) * 0.12;
-      if (part >= 1) this.flight = null;
+      if (part >= 1) {
+        // Uçarken kale büyüdüyse yeni kulesine konar.
+        this.at = this.flight.to === this.den ? this.den : this.home;
+        this.denSeconds = this.at === this.den ? DEN_SECONDS : null;
+        this.flight = null;
+        if (this.at === this.den) this.hop = 0;
+      }
     } else if (this.hop !== null) {
       this.hop += delta;
       const part = this.hop / 1.3;
@@ -166,6 +219,11 @@ export class DragonActor {
       flap = Math.sin(this.hop * 15) * 0.4;
       spread = 1;
       if (part >= 1) this.hop = null;
+    } else if (!this.still && !manner.eyesClosed) {
+      const part = (this.time % STRETCH.every) / STRETCH.seconds;
+      const open = part < 1 ? Math.sin(part * Math.PI) : 0;
+      spread = MathUtils.lerp(spread, 1, open);
+      flap += Math.sin(part * Math.PI * 6) * open * 0.4;
     }
 
     for (const part of [head, open, closed]) part.rotation.x -= airborne * LEAN * 0.75;
@@ -177,7 +235,7 @@ export class DragonActor {
     this.group.rotation.set(pitch + airborne * LEAN, turn, bank);
     this.shadow.visible = airborne > 0;
     this.shadow.position.set(x, SHADOW_HEIGHT, -y);
-    // Kalkarken yuvada belirir, yükseldikçe biraz büyür.
+    // Kalkarken belirir, yükseldikçe biraz büyür.
     this.shadow.scale.setScalar(airborne * (0.9 + z * 0.08));
   }
 }

@@ -2,6 +2,14 @@
 
 Sahibi: Ortak
 
-Veritabanı şeması, migration dosyaları ve erişim kuralları burada durur.
-Uygulama tarafındaki bağlantı `src/shared/storage/types.ts` içindeki `Storage` arayüzünü karşılamalı.
-Anahtarlar `.env` dosyasında tutulur ve commit edilmez.
+Veritabanı şeması, erişim kuralları ve sunucu fonksiyonları burada durur. Bugün yalnızca mailden otomatik alma vardır; giriş ve kayıtların buluta taşınması henüz yok.
+
+| Yer | İçerik |
+|---|---|
+| `migrations` | Tablolar. Şema yalnızca buradan değişir |
+| `functions/mailbox` | Mail fonksiyonunun Supabase'e bağlanan ince kısmı |
+| `functions/_shared` | Fonksiyonun mantığı ve testleri. Pakete bağlı değildir, `npm test` ile denenir |
+
+- Kurulum ve hesap açmadan deneme: [docs/MAIL_SETUP.md](../docs/MAIL_SETUP.md).
+- Gizli anahtarlar Supabase panelindeki Secrets bölümünde durur, repoya yazılmaz.
+- Kayıtlar buluta taşınınca bağlantı `src/shared/storage/types.ts` içindeki `Storage` arayüzünü karşılamalı.

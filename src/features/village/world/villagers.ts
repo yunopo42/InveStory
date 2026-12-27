@@ -1,9 +1,10 @@
 import { Group, type Material } from 'three';
 
+import { Boat } from './boat';
 import type { GroundPoint } from './camera';
 import type { WorldMaterials } from './materials';
 import { createModel, type MeshPart } from './models';
-import { doorOf, findRoute } from './roads';
+import { doorOf, findRoute, legsOf, roadHeight } from './roads';
 import { routeLength, Walk } from './walk';
 
 /** Köylünün başının üstünde taşıdığı yük; adlar modeldeki parçalarla aynıdır. */
@@ -14,10 +15,10 @@ type Walkable = GroundPoint & { half: number };
 export interface Errand {
   from: Walkable;
   to: Walkable;
-  load: Load;
-  /** Yola çıkmadan önce beklenecek saniye. */
-  delay?: number;
-  onArrive?: () => void;
+  /** Her yükü bir köylü taşır. */
+  loads: readonly Load[];
+  /** Son yük varınca. */
+  onArrive: () => void;
 }
 
 const LOADS = ['gold', 'goods', 'wood'];
@@ -27,16 +28,12 @@ const LOAD_HEIGHT = 0.39;
 const SIZE = 1.25;
 const STROLL_SPEED = 0.5;
 const ERRAND_SPEED = 1.15;
-/** Uzak binaya giden de en geç bu kadar saniyede varır. */
+/** Uzak binaya giden de en geç bu kadar saniyede varır; başka adaya geçenin yolu uzundur. */
 const ERRAND_SECONDS = 6;
-const BRIDGE = { x: 2.15, y: -5.35, reach: 0.62, rise: 0.17 };
-
-/** Köprünün kavisi; başka yerde yol düzdür. */
-export function roadHeight({ x, y }: GroundPoint): number {
-  const along = (y - BRIDGE.y) / BRIDGE.reach;
-  if (Math.abs(x - BRIDGE.x) > 0.4 || Math.abs(along) >= 1) return 0;
-  return BRIDGE.rise * (1 - along * along);
-}
+const CROSSING_SECONDS = 13;
+/** Peş peşe yürüyen köylülerin arası. */
+const FIRST_STEP = 0.6;
+const STAGGER = 0.45;
 
 class Villager {
   readonly body: Group;
@@ -113,10 +110,13 @@ export class Villagers {
   readonly group = new Group();
   private readonly strollers: { villager: Villager; at: Walkable }[] = [];
   private readonly carriers = new Set<Villager>();
+  private readonly ferries = new Set<Boat>();
   private count = 0;
 
   constructor(
     private readonly parts: readonly MeshPart[],
+    /** Kayık ve yükü bu modeldedir. */
+    private readonly life: readonly MeshPart[],
     private readonly materials: WorldMaterials,
     private readonly stops: readonly Walkable[],
     strollers: number,
@@ -130,20 +130,57 @@ export class Villagers {
     }
   }
 
-  send({ from, to, load, delay = 0, onArrive }: Errand): void {
-    const villager = this.create();
+  /** Yükleri taşır. Başka adaya gidiyorsa köylüler iskeleye bırakır, kayık karşıya geçirir. */
+  send({ from, to, loads, onArrive }: Errand): void {
     const route = findRoute(doorOf(from), doorOf(to));
-    this.carriers.add(villager);
-    villager.walk(route, {
-      speed: Math.max(ERRAND_SPEED, routeLength(route) / ERRAND_SECONDS),
-      wait: delay,
-      load,
-      onArrive: () => {
-        this.carriers.delete(villager);
-        this.group.remove(villager.body);
-        onArrive?.();
-      },
+    const legs = legsOf(route);
+    const seconds = legs.some(({ sea }) => sea) ? CROSSING_SECONDS : ERRAND_SECONDS;
+    const speed = Math.max(ERRAND_SPEED, routeLength(route) / seconds);
+    const start = (index: number, wait: number) => {
+      const leg = legs[index];
+      if (!leg) {
+        onArrive();
+        return;
+      }
+      const next = () => start(index + 1, 0);
+      if (leg.sea) this.sail(leg.points, speed, next);
+      else this.carry(leg.points, loads, speed, wait, next);
+    };
+    start(0, FIRST_STEP);
+  }
+
+  private carry(route: GroundPoint[], loads: readonly Load[], speed: number, wait: number, next: () => void): void {
+    loads.forEach((load, i) => {
+      const villager = this.create();
+      this.carriers.add(villager);
+      villager.walk(route, {
+        speed,
+        wait: wait + i * STAGGER,
+        load,
+        onArrive: () => {
+          this.carriers.delete(villager);
+          this.group.remove(villager.body);
+          if (i === loads.length - 1) next();
+        },
+      });
     });
+  }
+
+  private sail(way: GroundPoint[], speed: number, next: () => void): void {
+    const ferry = new Boat(this.life, this.materials);
+    // Kayığı bir köylü götürür.
+    const rower = new Villager(this.parts, this.materials, 2);
+    ferry.group.add(rower.body);
+    rower.body.position.set(0, 0.17, 0.36);
+    ferry.load(true);
+    // İlk ve son nokta iskeledir; kayık yanlarında durur.
+    ferry.sail(way.slice(1, -1), speed, () => {
+      this.ferries.delete(ferry);
+      this.group.remove(ferry.group);
+      next();
+    });
+    this.ferries.add(ferry);
+    this.group.add(ferry.group);
   }
 
   update(delta: number): void {
@@ -160,6 +197,7 @@ export class Villagers {
       stroller.villager.update(delta);
     }
     for (const carrier of [...this.carriers]) carrier.update(delta);
+    for (const ferry of [...this.ferries]) ferry.update(delta);
   }
 
   private create(): Villager {

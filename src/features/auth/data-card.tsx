@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useAccount } from '@/shared/account/account-provider';
 import { useFinance } from '@/shared/finance/finance-provider';
 import { periodOf, periodStart } from '@/engine';
 import { formatDate } from '@/shared/format/date';
-import { defaultPreferences, usePreferences } from '@/shared/preferences/preferences-provider';
+import { defaultPreferences } from '@/shared/preferences/default-preferences';
+import { usePreferences } from '@/shared/preferences/preferences-provider';
 import { emptySnapshot, readBackup, writeBackup, type Backup } from '@/shared/storage/backup';
 import { Spacing } from '@/shared/theme/theme';
 import type { DateString, Preferences } from '@/shared/types';
@@ -26,6 +28,7 @@ interface Message {
 /** Kayıtların nerede durduğu, yedekleme, geri yükleme ve hepsini silme. */
 export function DataCard() {
   const { today, startDay, records, replace } = useFinance();
+  const { email } = useAccount();
   const { preferences, update } = usePreferences();
   const [pending, setPending] = useState<Pending | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
@@ -53,7 +56,7 @@ export function DataCard() {
         periodStartDay: startDay,
         snapshot: records,
       });
-      await saveBackupFile(`dragons-haven-${today}.json`, content);
+      await saveBackupFile(`investory-${today}.json`, content);
       return { text: 'Yedek dosyası hazırlandı. Güvendiğin bir yerde sakla.' };
     }, 'Yedek alınamadı. Tekrar dene.');
 
@@ -81,12 +84,13 @@ export function DataCard() {
     <Card style={styles.card}>
       <ThemedText type="heading">Verilerin</ThemedText>
       <ThemedText>
-        Kayıtların yalnızca bu cihazda durur, hiçbir yere gönderilmez. Uygulamayı silersen kayıtlar da
-        silinir; arada bir yedek al.
+        {email === null
+          ? 'Kayıtların yalnızca bu cihazda durur, hiçbir yere gönderilmez. Uygulamayı silersen kayıtlar da silinir; hesap aç ya da arada bir yedek al.'
+          : 'Kayıtların bu cihazda ve hesabında durur, yalnızca sen görürsün. İstersen ayrıca dosya olarak da saklayabilirsin.'}
       </ThemedText>
       {pending ? (
         <>
-          <ThemedText accessibilityLiveRegion="polite">{question(pending)}</ThemedText>
+          <ThemedText accessibilityLiveRegion="polite">{question(pending, email !== null)}</ThemedText>
           <View style={styles.buttons}>
             <ActionButton label="Vazgeç" disabled={busy} onPress={() => setPending(null)} />
             <ActionButton
@@ -137,13 +141,13 @@ function restoredPreferences(
   };
 }
 
-function question(pending: Pending): string {
+function question(pending: Pending, inAccount: boolean): string {
   if (pending.kind === 'erase') {
-    return 'Hesapların, işlemlerin, bütçelerin, yatırımların ve hedeflerin silinsin mi? Köyün baştan başlar. Bu işlem geri alınamaz.';
+    return `Hesapların, işlemlerin, bütçelerin, yatırımların ve hedeflerin ${inAccount ? 'hesabından ve bütün cihazlarından ' : ''}silinsin mi? Köyün baştan başlar. Bu işlem geri alınamaz.`;
   }
   const { createdAt, snapshot } = pending.backup;
   const { transactions, investments, goals } = snapshot;
-  return `${formatDate(createdAt.slice(0, 10))} tarihli yedekte ${transactions.length} işlem, ${investments.length} yatırım ve ${goals.length} hedef var. Yüklersen bu cihazdaki kayıtların yerine geçer; şimdiki kayıtlar silinir.`;
+  return `${formatDate(createdAt.slice(0, 10))} tarihli yedekte ${transactions.length} işlem, ${investments.length} yatırım ve ${goals.length} hedef var. Yüklersen ${inAccount ? 'hesabındaki' : 'bu cihazdaki'} kayıtların yerine geçer; şimdiki kayıtlar silinir.`;
 }
 
 const styles = StyleSheet.create({

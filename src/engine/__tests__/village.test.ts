@@ -27,9 +27,12 @@ function village(input: Partial<VillageInput> = {}): VillageState {
     transfers: [],
     budgets: [],
     investments: [],
+    sales: [],
     goals: [],
     contributions: [],
     targets: [],
+    payments: [],
+    islands: [],
     startDay: 1,
     today: TODAY,
     ...input,
@@ -83,7 +86,7 @@ const target = (
 
 test('kayıt yoksa bütün binalar 1. seviyededir, ejderha sakindir', () => {
   const { buildings, dragon } = village();
-  expect(Object.keys(buildings)).toHaveLength(11);
+  expect(Object.keys(buildings)).toHaveLength(22);
   expect(Object.values(buildings).every((item) => item.level === 1)).toBe(true);
   expect(buildings.market).toMatchObject({ status: 'no-budget', percent: null });
   expect(buildings.bank).toMatchObject({ status: 'on-track', percent: null, stars: 0 });

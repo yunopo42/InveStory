@@ -1,6 +1,12 @@
-import { SPENT_PERCENTS_FOR_DROPS } from '@/engine';
+import { LUMP_SUM_CATEGORIES, SPENT_PERCENTS_FOR_DROPS } from '@/engine';
 import { targetHint } from '@/shared/plan/target-text';
-import type { BuildingState } from '@/shared/types';
+import type { BuildingState, BuildingType } from '@/shared/types';
+
+const LUMP_SUM_REASONS: Partial<Record<BuildingType, string>> = {
+  housing: 'Kira ve fatura topluca ödenir.',
+  insurance: 'Sigorta ve vergi topluca ödenir.',
+  school: 'Kreş ve okul ücreti topluca ödenir.',
+};
 
 /**
  * Binanın seviyesini neyin değiştirdiği. Metinler `src/engine/README.md` içindeki kuralları anlatır;
@@ -11,6 +17,8 @@ export function levelHint(state: BuildingState): string {
   switch (type) {
     case 'castle':
       return 'Diğer binaların ortalaması. Bütçesi olmayan bina sayılmaz.';
+    case 'post':
+      return 'Ekstrenden çıkan eksik kayıtlar burada bekler. Sen onaylamadan hiçbiri bakiyene ve köye işlenmez.';
     case 'bank':
     case 'investment':
       return targetHint(state);
@@ -26,7 +34,9 @@ export function levelHint(state: BuildingState): string {
     default:
       if (status === 'no-budget' || percent === null) return 'Bütçe koyunca bina 5. seviyeden başlar.';
       if (level === 1) return 'Bütçe aşıldı. Yeni dönemde yeniden 5. seviyeden başlar.';
-      if (type === 'housing') return 'Kira ve fatura topluca ödenir; ev, bütçe aşılmadıkça yıpranmaz.';
+      if (LUMP_SUM_CATEGORIES.includes(type)) {
+        return `${LUMP_SUM_REASONS[type] ?? ''} Bina, bütçe aşılmadıkça yıpranmaz.`.trim();
+      }
       return level === 2
         ? `Bütçenin %${percent} kadarı harcandı. Aşılırsa bina 1. seviyeye iner.`
         : `Bütçenin %${percent} kadarı harcandı. %${SPENT_PERCENTS_FOR_DROPS[5 - level]} olunca ${level - 1}. seviyeye iner.`;

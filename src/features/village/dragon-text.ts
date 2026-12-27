@@ -1,5 +1,11 @@
 import { categoryLabels } from '@/shared/finance/categories';
-import type { DragonState, Goal } from '@/shared/types';
+import type { DateString, DragonState, Goal, UpcomingPayment } from '@/shared/types';
+
+/** Günü gelen ödeme varsa ejderha önce onu söyler. */
+export function dueText(payments: readonly UpcomingPayment[], today: DateString): string | null {
+  const due = payments.find(({ paidOn, dueDate }) => paidOn === undefined && dueDate <= today);
+  return due ? `"${due.title}" ödemesinin günü geldi. Ödediysen Hedefler sayfasında işaretle.` : null;
+}
 
 /** Ejderhanın sözü. Suçlamaz, korkutmaz; ne olduğunu ve varsa küçük bir sonraki adımı söyler. */
 export function dragonText({ mood, goalId, category }: DragonState, goals: readonly Goal[]): string {

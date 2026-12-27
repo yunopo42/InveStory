@@ -1,17 +1,7 @@
-import { Image } from 'expo-image';
-import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
-
 import { AVATAR_RATIO, avatarSheet, type Avatar } from '@/assets/images/avatars/manifest';
+import { FrameLoop } from '@/shared/ui/frame-loop';
 
-const { frames, columns, rows } = avatarSheet;
+const { frames: count, columns, rows } = avatarSheet;
 
 interface AnimatedAvatarProps {
   avatar: Avatar;
@@ -19,40 +9,14 @@ interface AnimatedAvatarProps {
   height: number;
 }
 
-/** Hareket eden karakter. Hareket azaltılmışsa ilk karede durur. */
+/** Hareket eden karakter. */
 export function AnimatedAvatar({ avatar, height }: AnimatedAvatarProps) {
-  const width = height * AVATAR_RATIO;
-  const time = useSharedValue(0);
-
-  useEffect(() => {
-    time.set(0);
-    time.set(withRepeat(withTiming(frames, { duration: avatar.duration, easing: Easing.linear }), -1));
-  }, [time, avatar.duration]);
-  const sheet = useAnimatedStyle(() => {
-    const frame = Math.floor(time.get()) % frames;
-    return {
-      transform: [
-        { translateX: -(frame % columns) * width },
-        { translateY: -Math.floor(frame / columns) * height },
-      ],
-    };
-  });
-
   return (
-    <View style={[styles.window, { width, height }]}>
-      <Animated.View style={[{ width: width * columns, height: height * rows }, sheet]}>
-        <Image source={avatar.sheet} accessible={false} contentFit="fill" style={styles.fill} />
-      </Animated.View>
-    </View>
+    <FrameLoop
+      source={avatar.sheet}
+      frames={{ count, columns, rows, duration: avatar.duration }}
+      width={height * AVATAR_RATIO}
+      height={height}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  window: {
-    overflow: 'hidden',
-  },
-  fill: {
-    width: '100%',
-    height: '100%',
-  },
-});

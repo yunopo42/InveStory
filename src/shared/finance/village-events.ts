@@ -2,7 +2,8 @@ import type { BuildingType, Kurus } from '@/shared/types';
 
 /** Köyde canlandırılacak bir para hareketi. Hesap yapmak için kullanılmaz. */
 export interface VillageEvent {
-  kind: 'income' | 'expense' | 'transfer' | 'investment' | 'saving' | 'goal-completed';
+  /** `post`: ekstreden topluca onaylanan kayıtlar. Tek tek oynamaz, tek bir kutlama olur. */
+  kind: 'income' | 'expense' | 'transfer' | 'investment' | 'saving' | 'goal-completed' | 'post';
   /** Hareketin gittiği bina. Binası olmayan harcamada `castle`. */
   building: BuildingType;
   /** Hareketin gittiği hedef; `saving` ve `goal-completed` olaylarında. */

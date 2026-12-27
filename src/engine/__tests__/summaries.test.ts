@@ -27,7 +27,10 @@ const records = {
   transfers: mockTransfers,
   investments: mockInvestments,
   goals: mockGoals,
+  payments: [],
   contributions: mockContributions,
+  sales: [],
+  recurring: [],
 };
 
 const budgets: Budget[] = [
@@ -42,6 +45,8 @@ const transactions: Transaction[] = [
   { id: '2', type: 'expense', amountKurus: 300_000, category: 'restaurant', date: '2026-12-03' },
   { id: '3', type: 'expense', amountKurus: 999_999, category: 'market', date: '2026-11-30' },
 ];
+
+const spending = (list: Budget[]) => ({ transactions, budgets: list, payments: [], contributions: [] });
 
 describe('hesaplar', () => {
   const balances = (input = records) =>
@@ -145,14 +150,15 @@ describe('hedef', () => {
 
 describe('harcama özeti', () => {
   test('tasarrufu ve aşımı hesaplar', () => {
-    expect(spendingSummary('market', transactions, budgets, MONTH, 1)).toEqual({
+    expect(spendingSummary('market', spending(budgets), MONTH, 1)).toEqual({
       spentKurus: 300_000,
       budgetKurus: 400_000,
+      preparedKurus: 0,
       savedKurus: 100_000,
       overBudgetKurus: 0,
       status: 'on-track',
     });
-    expect(spendingSummary('restaurant', transactions, budgets, MONTH, 1)).toMatchObject({
+    expect(spendingSummary('restaurant', spending(budgets), MONTH, 1)).toMatchObject({
       savedKurus: 0,
       overBudgetKurus: 100_000,
       status: 'over-limit',
@@ -160,7 +166,7 @@ describe('harcama özeti', () => {
   });
 
   test('bütçe yoksa tasarruf ve aşım yoktur', () => {
-    expect(spendingSummary('market', transactions, [], MONTH, 1)).toMatchObject({
+    expect(spendingSummary('market', spending([]), MONTH, 1)).toMatchObject({
       budgetKurus: null,
       savedKurus: 0,
       overBudgetKurus: 0,
@@ -171,7 +177,7 @@ describe('harcama özeti', () => {
 
 describe('bütçe', () => {
   const limit = (list: Budget[], period: string) =>
-    spendingSummary('market', [], list, period, 1).budgetKurus;
+    spendingSummary('market', { ...spending(list), transactions: [] }, period, 1).budgetKurus;
 
   test('yenisi konana kadar sonraki dönemlerde sürer, öncesine etki etmez', () => {
     expect(['2026-10', '2026-11', '2026-12', '2027-05'].map((period) => limit(budgets, period))).toEqual([
@@ -208,30 +214,20 @@ describe('tasarruf aktarma', () => {
   test('verenin bütçesi azalır, alanın sınırı artar, toplam plan değişmez', () => {
     const before = structuredClone(budgets);
     const result = transferSavings(
-      budgets,
-      transactions,
-      {
-      from: 'market',
-      to: 'restaurant',
-      amountKurus: 100_000,
-      period: MONTH },
+      spending(budgets),
+      { from: 'market', to: 'restaurant', amountKurus: 100_000, period: MONTH },
       1
     );
     expect(limits(result)).toEqual([100, 100_000, 300_000, 300_000]);
-    expect(spendingSummary('restaurant', transactions, result, MONTH, 1).overBudgetKurus).toBe(0);
-    expect(spendingSummary('market', transactions, result, MONTH, 1).savedKurus).toBe(0);
+    expect(spendingSummary('restaurant', spending(result), MONTH, 1).overBudgetKurus).toBe(0);
+    expect(spendingSummary('market', spending(result), MONTH, 1).savedKurus).toBe(0);
     expect(budgets).toEqual(before);
   });
 
   test('yatırıma aktarınca yalnızca verenin bütçesi azalır', () => {
     const result = transferSavings(
-      budgets,
-      transactions,
-      {
-      from: 'market',
-      to: 'investment',
-      amountKurus: 40_000,
-      period: MONTH },
+      spending(budgets),
+      { from: 'market', to: 'investment', amountKurus: 40_000, period: MONTH },
       1
     );
     expect(limits(result)).toEqual([100, 200_000, 100_000, 360_000]);
@@ -245,6 +241,6 @@ describe('tasarruf aktarma', () => {
     ['bütçesi olmayan alıcı', { from: 'market', to: 'other', amountKurus: 1 }],
     ['kendine aktarma', { from: 'market', to: 'market', amountKurus: 1 }],
   ] as const)('%s kabul edilmez', (_, transfer) => {
-    expect(() => transferSavings(budgets, transactions, { ...transfer, period: MONTH }, 1)).toThrow(RangeError);
+    expect(() => transferSavings(spending(budgets), { ...transfer, period: MONTH }, 1)).toThrow(RangeError);
   });
 });

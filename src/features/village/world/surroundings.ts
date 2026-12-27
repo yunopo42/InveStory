@@ -20,8 +20,15 @@ const MILL_AT = { x: 1.1, y: 0.8, z: 0.86 };
 
 const GLINTS = 60;
 const PUFFS_PER_CHIMNEY = 5;
-const PUFF_LIMIT = 40;
+const PUFF_LIMIT = 70;
 const PUFF_LIFE = 3.4;
+
+/** Yelkenlilerin dolaştığı açık sular, ekran yönlerinde: adalara ve kayık yollarına değmez. */
+const SAILING = [
+  { right: -12, depth: -3, wide: 2.4, long: 7.5 },
+  { right: 13.6, depth: -1.5, wide: 2.4, long: 5.5 },
+  { right: -0.6, depth: -20, wide: 2.8, long: 4.2 },
+] as const;
 
 /** Ekran yönündeki noktayı (sağ, derinlik) zemin noktasına çevirir. */
 const ground = (right: number, depth: number) => ({
@@ -60,7 +67,7 @@ export class Surroundings {
       this.gulls.push({ body, left, right, phase: i * 1.7, flock: i < 4 ? 0 : 1 });
       this.group.add(body);
     }
-    for (let i = 0; i < 3; i += 1) {
+    for (let i = 0; i < SAILING.length; i += 1) {
       const boat = new Group();
       boat.add(mesh('boat'));
       boat.scale.setScalar(1.7);
@@ -109,10 +116,14 @@ export class Surroundings {
   setChimney(id: string, model: Object3D): void {
     const top = model.getObjectByName('smoke');
     if (!top) {
-      this.chimneys.delete(id);
+      this.clearChimney(id);
       return;
     }
     this.chimneys.set(id, model.position.clone().add(top.position));
+  }
+
+  clearChimney(id: string): void {
+    this.chimneys.delete(id);
   }
 
   update(delta: number): void {
@@ -135,9 +146,11 @@ export class Surroundings {
     }
 
     this.boats.forEach((boat, i) => {
-      const angle = time * 0.028 + i * 2.2;
-      const at = ground(Math.cos(angle) * 10.2, Math.sin(angle) * 13 - 1.5);
-      const next = ground(Math.cos(angle + 0.01) * 10.2, Math.sin(angle + 0.01) * 13 - 1.5);
+      const { right, depth, wide, long } = SAILING[i];
+      const onWay = (angle: number) => ground(right + Math.cos(angle) * wide, depth + Math.sin(angle) * long);
+      const angle = time * 0.06 + i * 2.2;
+      const at = onWay(angle);
+      const next = onWay(angle + 0.01);
       boat.position.set(at.x, SEA_LEVEL + 0.04 + Math.sin(time * 1.4 + i) * 0.02, -at.y);
       boat.rotation.set(Math.sin(time * 1.1 + i) * 0.04, Math.atan2(next.x - at.x, -(next.y - at.y)), 0);
     });

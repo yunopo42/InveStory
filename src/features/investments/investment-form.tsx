@@ -8,6 +8,7 @@ import { today } from '@/shared/format/date';
 import { newId } from '@/shared/format/id';
 import { formatTl } from '@/shared/format/money';
 import type { Investment } from '@/shared/types';
+import { ActionButton } from '@/shared/ui/action-button';
 import { ChipPicker } from '@/shared/ui/chip-picker';
 import { AmountField, DateField, Field, TextField } from '@/shared/ui/form-field';
 import { FormSheet } from '@/shared/ui/form-sheet';
@@ -43,10 +44,12 @@ const currencyOptions = [
 interface InvestmentFormProps {
   /** Düzenlenecek yatırım. Yeni yatırım eklerken `null`. */
   investment: Investment | null;
+  /** Kayıtlı yatırımda satış formunu açar. */
+  onSell: () => void;
   onClose: () => void;
 }
 
-export function InvestmentForm({ investment, onClose }: InvestmentFormProps) {
+export function InvestmentForm({ investment, onSell, onClose }: InvestmentFormProps) {
   const { balances, prices, save, remove } = useFinance();
   // Kimlik form açılırken belirlenir; Kaydet'e iki kez basılsa da tek kayıt oluşur.
   const [id] = useState(() => investment?.id ?? newId('inv'));
@@ -88,6 +91,7 @@ export function InvestmentForm({ investment, onClose }: InvestmentFormProps) {
             }
           : undefined
       }>
+      {investment && <ActionButton label="Bunu sattım" onPress={onSell} />}
       <TextField
         label="Ad"
         placeholder="Örneğin gram altın"

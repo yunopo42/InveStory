@@ -131,12 +131,20 @@ test.each<[string, TransactionCategory]>([
   ['Elektrik faturasını ödedim 640 lira', 'housing'],
   ['kirayı yatırdım 12 bin lira', 'housing'],
   ['Otobüsle gittim 27 lira', 'transport'],
-  ['arabaya mazot 1500 lira', 'transport'],
+  ['arabaya mazot 1500 lira', 'fuel'],
+  ['araba sigortası 9000 lira', 'insurance'],
+  ['aracın muayenesi 1800 lira', 'repair'],
+  ['otoparka 120 lira', 'tolls'],
+  ['kreş ücreti 14 bin lira', 'school'],
+  ['bebek bezi 600 lira', 'child'],
+  ['anneme 1000 lira verdim', 'support'],
+  ['doğum günü hediyesi 750 lira', 'gifts'],
+  ['berbere 400 lira', 'other'],
   ['kitapçıdan kitap 180 lira', 'education'],
   ['Netflix 230 lira', 'entertainment'],
   ['maça gittik 400 lira', 'entertainment'],
-  ['eczaneden ilaç 160 lira', 'other'],
-  ['ayakkabı aldım 2000 lira', 'other'],
+  ['eczaneden ilaç 160 lira', 'health'],
+  ['ayakkabı aldım 2000 lira', 'clothing'],
 ])('kategori: %s', (sentence, category) => {
   expect(read(sentence)).toMatchObject({ type: 'expense', category });
   expect(read(sentence).doubts.category).toBeUndefined();

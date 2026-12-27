@@ -1,12 +1,23 @@
-import type { Contribution, Goal, Kurus, PeriodKey, Transaction } from '@/shared/types';
+import type {
+  Contribution,
+  Goal,
+  Kurus,
+  PeriodKey,
+  Transaction,
+  UpcomingPayment,
+} from '@/shared/types';
 
 import { accountBalances, type AccountRecords } from './accounts';
 import { goalSaved } from './goals';
 import { isInPeriod } from './period';
+import { expenseOf } from './spending';
 
 export interface PeriodFlow {
   incomeKurus: Kurus;
-  /** Yatırım alımı, transfer ve hedefe ayrılan para dahil değildir. */
+  /**
+   * İadeler düşülmüştür; yalnızca iade gelen dönemde eksi olabilir. Yatırım alımı, transfer ve hedefe
+   * ayrılan para dahil değildir.
+   */
   expenseKurus: Kurus;
 }
 
@@ -20,7 +31,7 @@ export function periodFlow(
   for (const item of transactions) {
     if (!isInPeriod(item.date, period, startDay)) continue;
     if (item.type === 'income') incomeKurus += item.amountKurus;
-    else expenseKurus += item.amountKurus;
+    else expenseKurus += expenseOf(item);
   }
   return { incomeKurus, expenseKurus };
 }
@@ -28,9 +39,9 @@ export function periodFlow(
 export interface MoneySummary extends PeriodFlow {
   /** Bütün hesapların toplamı. */
   cashKurus: Kurus;
-  /** Hedeflere ayrılmış toplam para. Hesaplarda durur. */
+  /** Hedeflere ve yaklaşan ödemelere ayrılmış toplam para. Hesaplarda durur. */
   allocatedKurus: Kurus;
-  /** Hesaplardaki paradan hedeflere ayrılan çıkınca kalan. Eksi olabilir. */
+  /** Hesaplardaki paradan ayrılmış olan çıkınca kalan. Eksi olabilir. */
   freeKurus: Kurus;
   investedKurus: Kurus;
   /** Kullanıcının girdiği bugünkü değer. */
@@ -41,14 +52,19 @@ export interface MoneySummary extends PeriodFlow {
 }
 
 export function moneySummary(
-  records: AccountRecords & { goals: readonly Goal[]; contributions: readonly Contribution[] },
+  records: AccountRecords & {
+    goals: readonly Goal[];
+    payments: readonly UpcomingPayment[];
+    contributions: readonly Contribution[];
+  },
   period: PeriodKey,
   startDay: number
 ): MoneySummary {
   const total = (amounts: readonly Kurus[]) => amounts.reduce((sum, item) => sum + item, 0);
   const cashKurus = total(accountBalances(records).map((item) => item.balanceKurus));
-  // Silinen hedefe ayrılmış para serbest kalır.
-  const allocatedKurus = total(records.goals.map((goal) => goalSaved(goal.id, records.contributions)));
+  // Silinen hedefe ayrılmış para serbest kalır. Ödenen ödemeninki de hesaptan zaten çıkmıştır.
+  const purposes = [...records.goals, ...records.payments.filter(({ paidOn }) => paidOn === undefined)];
+  const allocatedKurus = total(purposes.map(({ id }) => goalSaved(id, records.contributions)));
   const investedKurus = total(records.investments.map((item) => item.costKurus));
   const investmentValueKurus = total(records.investments.map((item) => item.currentValueKurus));
   return {

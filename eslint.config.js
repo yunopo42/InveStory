@@ -15,6 +15,11 @@ module.exports = defineConfig([
     rules: { 'react/no-unknown-property': 'off' },
   },
   {
+    // Deno'da çalışır: paketi `npm:` ile, dosyayı uzantısıyla ister.
+    files: ['**/functions/*/index.ts'],
+    rules: { 'import/no-unresolved': 'off' },
+  },
+  {
     ignores: ['dist/*'],
   },
 ]);

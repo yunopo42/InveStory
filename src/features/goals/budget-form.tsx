@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { addPeriods, budgetFor, spendingSummary, withBudget } from '@/engine';
+import { addPeriods, budgetFor, spentIn, withBudget } from '@/engine';
 import { categoryLabels } from '@/shared/finance/categories';
 import { useFinance } from '@/shared/finance/finance-provider';
 import { categoryPicture } from '@/shared/finance/pictures';
@@ -23,8 +23,8 @@ export function BudgetForm({ category, onClose }: BudgetFormProps) {
   const [limit, setLimit] = useState(budget ? toAmountInput(budget.limitKurus) : '');
   const [error, setError] = useState<string | undefined>();
 
-  const spentIn = (value: string) =>
-    formatTl(spendingSummary(category, records?.transactions ?? [], [], value, startDay).spentKurus);
+  const spent = (value: string) =>
+    formatTl(spentIn(category, records?.transactions ?? [], value, startDay));
   const write = (limitKurus: Kurus | null) =>
     replace({ budgets: withBudget(budgets, category, period, limitKurus) });
 
@@ -54,7 +54,7 @@ export function BudgetForm({ category, onClose }: BudgetFormProps) {
           : undefined
       }>
       <ThemedText type="small" themeColor="textSecondary">
-        {`Bu dönem ${spentIn(period)} harcadın. Geçen dönem ${spentIn(addPeriods(period, -1))} harcamıştın.`}
+        {`Bu dönem ${spent(period)} harcadın. Geçen dönem ${spent(addPeriods(period, -1))} harcamıştın.`}
       </ThemedText>
       <AmountField
         main

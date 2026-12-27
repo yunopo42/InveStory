@@ -1,54 +1,20 @@
-"""Zirve ejderhasının ekrandaki resimlerini çeker: python portrait.py ÇIKTI [boy]   (bkz. README.md)
+"""Karakterlerin ve ejderha evrelerinin resmini çeker (`avatars.py`, `hatch.py`).
 
-Diğer resimler köydeki hafif modellerden çekilir (`render/`). Bu ejderha ekranda büyük durduğu ve köyde
-kullanılmadığı için ayrıntılı kurulur ve ışığı köşelere işlenmeden doğrudan Blender ile çizilir. Işık,
-kamera ve parlaklık ayarı ötekilerle aynıdır.
+Diğer resimler köydeki hafif modellerden çekilir (`render/`). Bunlar ekranda büyük durduğu için ayrıntılı kurulur
+ve ışığı köşelere işlenmeden doğrudan Blender ile çizilir. Işık ve parlaklık ayarı ötekilerle aynıdır.
 """
-import math
 import os
-import sys
 import tempfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bpy  # noqa: E402
-import numpy as np  # noqa: E402
-from mathutils import Matrix, Vector  # noqa: E402
-import bake  # noqa: E402
-import kit  # noqa: E402
-import titan  # noqa: E402
+import bpy
+import numpy as np
+from mathutils import Vector
 
-# `assets/images/places/manifest.ts` ile aynı: resmin kapladığı en ve zeminin yukarıdan aşağıya oranı.
-SPAN, GROUND = 2.25, 0.945
+import bake
 
 
-def turn(x=0.0, y=0.0, z=0.0):
-    return Matrix.Rotation(x, 4, 'X') @ Matrix.Rotation(z, 4, 'Z') @ Matrix.Rotation(y, 4, 'Y')
-
-
-def poses(asleep):
-    """Parçaların eklemleri etrafındaki dönüşü. Uyurken baş öne düşer, ağız kapanır, kanatlar toplanır."""
-    if not asleep:
-        return {}
-    head, fold = 0.32, 0.8
-    return {'head': turn(head), 'eyes_closed': turn(head), 'jaw': turn(head - 0.6),
-            'wing_l': turn(y=-fold * 0.55, z=-fold * 0.9), 'wing_r': turn(y=fold * 0.55, z=fold * 0.9)}
-
-
-def build(asleep):
-    kit.reset()
-    hidden = ('eyes_open', 'fire') if asleep else ('eyes_closed',)
-    pose = poses(asleep)
-    for name, draw, pivot in titan.TITAN:
-        if name in hidden:
-            continue
-        before = set(bpy.data.objects)
-        draw()
-        joint = Matrix.Translation(Vector(pivot))
-        kit.apply(before, Matrix.Rotation(math.radians(45), 4, 'Z') @ joint @ pose.get(name, Matrix()) @ joint.inverted())
-
-
-def camera(span=SPAN, ground=GROUND, view=bake.VIEW):
-    """`view`: sahneden kameraya bakan yön."""
+def camera(span, ground, view):
+    """`span`: resmin kapladığı en, `ground`: zeminin yukarıdan aşağıya oranı, `view`: sahneden kameraya bakan yön."""
     lens = bpy.data.cameras.new('c')
     lens.type, lens.ortho_scale = 'ORTHO', span
     o = bpy.data.objects.new('c', lens)
@@ -88,16 +54,3 @@ def save(path, pixels):
     out.file_format, out.filepath_raw = 'WEBP', path
     out.save(quality=88)
     bpy.data.images.remove(out)
-
-
-if __name__ == '__main__':
-    out = os.path.abspath(sys.argv[1])
-    size = int(sys.argv[2]) if len(sys.argv) > 2 else 1920
-    os.makedirs(out, exist_ok=True)
-    for name, asleep in (('awake', False), ('asleep', True)):
-        build(asleep)
-        bake.lights()
-        camera()
-        path = os.path.join(out, f'dragon_apex_{name}.webp')
-        save(path, shoot(size, size, 128))
-        print('OK', name, f'{size}x{size} {os.path.getsize(path) // 1024} KB', flush=True)

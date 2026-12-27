@@ -3,7 +3,9 @@ import { useRef } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
 import type { OrthographicCamera } from 'three';
 
-import type { View } from './camera';
+import type { IslandId } from '@/shared/types';
+
+import type { GroundPoint, View } from './camera';
 import type { CameraRig } from './camera-rig';
 import { CAMERA_OFFSET, CAMERA_RANGE, type VillageWorld } from './village-world';
 
@@ -14,11 +16,15 @@ interface WorldCanvasProps {
   view: SharedValue<View>;
   /** Karakterin önünde durduğu bina; etiketi ona yer açar. */
   occupied: SharedValue<string | null>;
+  /** Karakterin başının üstü; konuşma balonu onu izler. */
+  resident: SharedValue<Required<GroundPoint> | null>;
+  /** Kameranın baktığı ada değişince. */
+  onIsland: (island: IslandId) => void;
   /** Köy ekranda değilken çizim durur, pil harcanmaz. */
   active: boolean;
 }
 
-export function WorldCanvas({ world, rig, view, occupied, active }: WorldCanvasProps) {
+export function WorldCanvas({ world, rig, view, occupied, resident, onIsland, active }: WorldCanvasProps) {
   return (
     <Canvas
       orthographic
@@ -29,13 +35,15 @@ export function WorldCanvas({ world, rig, view, occupied, active }: WorldCanvasP
       dpr={[1, 2]}
       frameloop={active ? 'always' : 'never'}
       camera={CAMERA_RANGE}>
-      <Scene world={world} rig={rig} view={view} occupied={occupied} />
+      <Scene world={world} rig={rig} view={view} occupied={occupied} resident={resident} onIsland={onIsland} />
     </Canvas>
   );
 }
 
-function Scene({ world, rig, view, occupied }: Omit<WorldCanvasProps, 'active'>) {
+function Scene({ world, rig, view, occupied, resident, onIsland }: Omit<WorldCanvasProps, 'active'>) {
   const lastOccupied = useRef<string | null>(null);
+  const lastIsland = useRef<IslandId>('home');
+  const lastTop = useRef<Required<GroundPoint> | null>(null);
   useFrame(({ camera, scene }, delta) => {
     world.update(delta);
     rig.follow(world.traveller, Math.min(delta, 0.1));
@@ -50,6 +58,16 @@ function Scene({ world, rig, view, occupied }: Omit<WorldCanvasProps, 'active'>)
     if (world.occupied !== lastOccupied.current) {
       lastOccupied.current = world.occupied;
       occupied.set(world.occupied);
+    }
+    const top = world.residentTop;
+    const last = lastTop.current;
+    if (top?.x !== last?.x || top?.y !== last?.y || top?.z !== last?.z) {
+      lastTop.current = top;
+      resident.set(top);
+    }
+    if (rig.island !== lastIsland.current) {
+      lastIsland.current = rig.island;
+      onIsland(rig.island);
     }
   });
 

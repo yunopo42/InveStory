@@ -20,7 +20,7 @@ export function InvestmentList({ investments, onSelect }: InvestmentListProps) {
     <Card>
       <ThemedText type="heading">Yatırımların</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        Düzenlemek ya da silmek için bir yatırıma dokun.
+        Düzenlemek ya da satışını yazmak için bir yatırıma dokun.
       </ThemedText>
       {newestFirst(investments).map((investment) => (
         <ListRow

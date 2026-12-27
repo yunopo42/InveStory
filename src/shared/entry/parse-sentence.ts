@@ -1,5 +1,6 @@
 import { addDays, parseDate } from '@/shared/format/date';
 import { parseTl } from '@/shared/format/money';
+import { fold } from '@/shared/format/text';
 import type {
   DateString,
   IncomeSource,
@@ -8,6 +9,8 @@ import type {
   TransactionCategory,
 } from '@/shared/types';
 
+import { knownMerchant } from './merchants';
+
 /** Kullanıcının bakması gereken alan ve nedeni. */
 export type Doubts = Partial<Record<'type' | 'amount' | 'category' | 'incomeSource' | 'date', string>>;
 
@@ -15,6 +18,7 @@ export interface SentenceDraft {
   type: Transaction['type'];
   /** Okunamayan tutar tahmin edilmez. */
   amountKurus: Kurus | null;
+  /** En belirli kategori. Adası kapalıysa yerine geçeni `categoryOnOpenIsland` verir. */
   category: TransactionCategory;
   incomeSource: IncomeSource;
   date: DateString;
@@ -52,6 +56,15 @@ export function parseSentence(sentence: string, today: DateString): SentenceDraf
     date,
     doubts,
   };
+}
+
+const FEE = /faiz|kkdf|bsmv|komisyon|(kart|uyelik|yillik|hesap isletim|islem|ekstre)\s+(aidat|ucret)/;
+
+/** Yazıdaki tek ve belirgin kategori: işyeri adı ya da bir sözcük. Yoksa ya da birden fazlaysa `null`. */
+export function guessCategory(text: string): TransactionCategory | null {
+  if (FEE.test(fold(text))) return 'other';
+  const { found, doubt } = findCategory(simplify(text).split(/[^a-z0-9]+/).filter(Boolean));
+  return doubt ? null : found;
 }
 
 /** Büyük harf, Türkçe harf ve kesme ekleri ("250'ye", "BİM'den") eşleşmeyi bozmasın. */
@@ -336,15 +349,31 @@ const STEMS: Record<Exclude<TransactionCategory, 'other'>, string> = {
   housing:
     'kira aidat fatura elektrik elektrig dogalgaz internet mobilya koltuk perde supurge tadilat tamirat tesisatci temizlikci yurt',
   transport:
-    'taksi otobus metro metrobus dolmus minibus tramvay vapur tren marmaray ucak ucag benzin mazot motorin yakit yakid akaryakit lpg akbil istanbulkart otopark hgs ogs uber bitaksi lastik lastig',
+    'taksi otobus metro metrobus dolmus minibus tramvay vapur tren marmaray ucak ucag bilet akbil istanbulkart uber bitaksi',
   education:
-    'kitap kitab kurs okul defter kalem kirtasiye egitim ders dershane universite fotokopi sinav kolej kres udemy',
+    'kitap kitab kurs okul defter kalem kirtasiye egitim ders dershane universite fotokopi sinav kolej udemy',
   entertainment:
     'sinema konser tiyatro netflix spotify youtube oyun muze festival eglence bowling bilardo lunapark playstation steam disney mac',
+  health: 'ilac eczane doktor hastane muayene dis disci gozluk gozlug tahlil klinik psikolog terapi',
+  clothing:
+    'kiyafet elbise ayakkabi giysi giyim pantolon gomlek gomleg mont ceket kazak kazag corap corab terzi trendyol hepsiburada amazon alisveris',
+  fuel: 'benzin mazot motorin yakit yakid akaryakit lpg dizel',
+  repair: 'lastik lastig tamirhane sanayi tuvturk',
+  insurance: 'kasko mtv',
+  tolls: 'otopark hgs ogs kopru otoyol',
+  child: 'cocuk cocug bebek bebeg oyuncak oyuncag mama',
+  school: 'kres anaokul',
+  support: 'anneme babama anneanneme babaanneme dedeme kardesime ablama agabeyime abime harclik harclig',
+  gifts: 'hediye cicek ciceg dugun nisan',
 };
-/** Tanıdığımız ama şimdilik kendi binası olmayan harcamalar; "Diğer" olduğu bellidir. */
-const OTHER_STEMS =
-  'ilac eczane doktor hastane muayene dis gozluk gozlug kiyafet elbise ayakkabi giysi pantolon gomlek gomleg mont kuafor berber hediye bagis sigorta vergi ceza';
+/** Tanıdığımız ama kendi binası olmayan harcamalar; "Diğer" olduğu bellidir. */
+const OTHER_STEMS = 'kuafor berber bagis sigorta vergi ceza';
+/** Ancak yanında araba geçince araba gideri olan sözcükler: "araba sigortası", "aracın bakımı". */
+const CAR_STEMS = 'araba arac arab trafik oto';
+const WITH_CAR: Partial<Record<TransactionCategory, string>> = {
+  repair: 'bakim tamir servis yikama muayene boya aku',
+  insurance: 'sigorta vergi ceza',
+};
 
 const stemList = (Object.entries(STEMS) as [TransactionCategory, string][])
   .concat([['other', OTHER_STEMS]])
@@ -359,7 +388,17 @@ function findCategory(tokens: readonly string[]): {
   found: TransactionCategory | null;
   doubt?: string;
 } {
+  const merchant = knownMerchant(tokens.join(' '));
+  if (merchant) return { value: merchant.category, found: merchant.category };
+
   const matches = new Set<TransactionCategory>();
+  const has = (stems: string) =>
+    tokens.some((token) => stems.split(' ').some((stem) => startsWithStem(token, stem)));
+  if (has(CAR_STEMS)) {
+    for (const [category, stems] of Object.entries(WITH_CAR)) {
+      if (has(stems)) return { value: category as TransactionCategory, found: category as TransactionCategory };
+    }
+  }
   for (const token of tokens) {
     for (const [category, stems] of stemList) {
       if (stems.some((stem) => startsWithStem(token, stem))) matches.add(category);

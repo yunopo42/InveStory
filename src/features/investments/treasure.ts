@@ -1,3 +1,4 @@
+import type { DragonStage } from '@/assets/images/dragons/manifest';
 import type { Investment, InvestmentKind, Kurus } from '@/shared/types';
 
 export type PileSize = 1 | 2 | 3 | 4 | 5;
@@ -35,6 +36,23 @@ export const PILE_SIZE_MINIMUMS: readonly { size: PileSize; minKurus: Kurus }[] 
 
 export function pileSize(valueKurus: Kurus): PileSize {
   return PILE_SIZE_MINIMUMS.find(({ minKurus }) => valueKurus >= minKurus)?.size ?? 1;
+}
+
+/** Yatırılan toplam tutar en az bu kadar olunca ejderha o evreye geçer. Altındaysa yumurtadan yeni çıkmıştır. */
+export const DRAGON_STAGE_MINIMUMS: readonly { stage: DragonStage; minKurus: Kurus }[] = [
+  { stage: 'strong', minKurus: 5_000_000 },
+  { stage: 'young', minKurus: 2_500_000 },
+  { stage: 'baby', minKurus: 1_000_000 },
+];
+
+/**
+ * Ejderhanın evresi. Ölçü yatırılan tutardır: bugünkü değer düşünce ejderha küçülmez.
+ * Yatırım yoksa yumurta henüz çatlamamıştır.
+ */
+export function dragonStage(investments: readonly Investment[]): DragonStage {
+  if (investments.length === 0) return 'egg';
+  const { costKurus } = treasureTotals(investments);
+  return DRAGON_STAGE_MINIMUMS.find(({ minKurus }) => costKurus >= minKurus)?.stage ?? 'hatchling';
 }
 
 /**

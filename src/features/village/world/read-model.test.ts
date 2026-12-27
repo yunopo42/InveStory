@@ -16,7 +16,7 @@ const names = (file: string) => read(file).map(({ name }) => name);
 test('bütün modeller okunur ve köşeleri dosyanın içinde kalır', () => {
   const files = readdirSync(folder).filter((name) => name.endsWith('.glb'));
 
-  expect(files).toHaveLength(92);
+  expect(files).toHaveLength(153);
   for (const file of files) {
     for (const { positions, colors, indices } of read(file)) {
       expect(colors).toHaveLength(positions.length);

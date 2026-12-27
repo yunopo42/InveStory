@@ -4,6 +4,8 @@ import Animated, { interpolate, useAnimatedStyle, type SharedValue } from 'react
 
 import { isleBase, type Picture } from '@/assets/images/places/manifest';
 
+import { FrameLoop } from './frame-loop';
+
 export interface StageItem {
   picture: Picture;
   /** Adanın ortasından sağa ve arkaya uzaklık, köydeki birimle. Ada 2,7 birim yarıçapındadır. */
@@ -30,7 +32,9 @@ export function IsleStage({ items, width, enter }: IsleStageProps) {
   const groundInBase = width * isleBase.ground;
   const boxes = items
     .map(({ picture, right = 0, depth = 0, scale = 1 }) => {
-      const size = picture.span * scale * unit;
+      // Hareketli resimde kareler birbirine taşmasın diye boy tam sayıdır.
+      const exact = picture.span * scale * unit;
+      const size = picture.frames ? Math.round(exact) : exact;
       return {
         picture,
         depth,
@@ -76,7 +80,7 @@ interface StagePieceProps {
 
 /** Yapılar ada yerine gelirken arkadan öne, zeminden büyüyerek belirir. */
 function StagePiece({ picture, order, enter, box }: StagePieceProps) {
-  const { ground } = picture;
+  const { ground, frames } = picture;
   const { height } = box;
   const grow = useAnimatedStyle(() => {
     const start = Math.min(0.25 + order * 0.08, 0.6);
@@ -86,7 +90,11 @@ function StagePiece({ picture, order, enter, box }: StagePieceProps) {
 
   return (
     <Animated.View style={[styles.image, box, grow]}>
-      <Image source={picture.source} accessible={false} style={styles.fill} />
+      {frames ? (
+        <FrameLoop source={picture.source} frames={frames} width={box.width} height={height} />
+      ) : (
+        <Image source={picture.source} accessible={false} style={styles.fill} />
+      )}
     </Animated.View>
   );
 }

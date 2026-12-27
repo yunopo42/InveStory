@@ -36,9 +36,12 @@ def river_segments():
 
 
 def shore():
-    """Kıyı çizgisi: bütün arsaları saran yumuşak eğri."""
-    spots = [(x, y, h * 1.414 + 0.55) for x, y, h in cells()] + [(-1.8, -5.6, 1.3), (5.6, -4.9, 1.0)]
-    n, k, out = 260, 0.55, []
+    return outline([(x, y, h * 1.414 + 0.55) for x, y, h in cells()] + [(-1.8, -5.6, 1.3), (5.6, -4.9, 1.0)], 260)
+
+
+def outline(spots, n):
+    """Kıyı çizgisi: bütün daireleri (x, y, yarıçap) saran yumuşak eğri."""
+    k, out = 0.55, []
 
     def field(x, y):
         return -k * math.log(sum(math.exp(-(math.hypot(x - a, y - b) - r) / k) for a, b, r in spots))
@@ -152,6 +155,41 @@ def bridge(x, y):
         beam((x + s * 0.33, y, 0.34), (x + s * 0.33, y + 0.5, 0.21), 0.05, mat(WOOD_D))
 
 
+def jetty(x0, y0, x1, y1):
+    """Karadan denize uzanan düz iskele; ucunda kayık bağlama direkleri."""
+    length = math.hypot(x1 - x0, y1 - y0)
+    ux, uy = (x1 - x0) / length, (y1 - y0) / length
+    yaw = math.atan2(uy, ux)
+    for i in range(int(length / 0.17)):
+        d = (i + 0.5) * 0.17
+        box(x0 + ux * d, y0 + uy * d, -0.05, 0.15, 0.62, 0.05, mat(WOOD_L if i % 2 else '#B98556'), 0.008, yaw)
+    for d in (length * 0.55, length - 0.1):
+        for s in (-1, 1):
+            cyl(x0 + ux * d - uy * s * 0.29, y0 + uy * d + ux * s * 0.29, SEA_Z - 0.05, 0.05, 0.55, mat(WOOD_D), sides=8)
+
+
+def paths(roads, rnd):
+    """Toprak yollar ve üstlerindeki taşlar."""
+    for z, grow, color in ((-0.02, 0.05, '#C6AD78'), (-0.017, 0.0, '#E6D2A2')):
+        for x0, y0, x1, y1 in roads:
+            w = 0.31 + grow
+            box((x0 + x1) / 2, (y0 + y1) / 2, z, abs(x1 - x0) + 2 * w, abs(y1 - y0) + 2 * w, 0.026, mat(color, 0.95), 0)
+    for x0, y0, x1, y1 in roads:
+        for _ in range(int(3.2 * (abs(x1 - x0) + abs(y1 - y0)))):
+            t, w = rnd.random(), rnd.uniform(-0.22, 0.22)
+            x, y = x0 + (x1 - x0) * t + (w if x0 == x1 else 0), y0 + (y1 - y0) * t + (w if y0 == y1 else 0)
+            if abs(y + 5.35) > 0.6:
+                box(x, y, 0.0, rnd.uniform(0.08, 0.16), rnd.uniform(0.07, 0.11), 0.015, mat(rnd.choice(('#D3BC87', '#F0DFB6'))), 0.003, rnd.uniform(0, 1.5))
+
+
+def shallows(line):
+    """Adanın çevresindeki açık renkli su ve köpük."""
+    return [
+        ('sea', ring_strip([grown(line, 0.45), grown(line, 0.95), grown(line, 1.6), grown(line, 2.9)], SEA_Z, [rgb('#A9EBE6', 0.85), rgb('#7FDCE0', 0.75), rgb('#5CC6DA', 0.45), rgb('#4FBAD6', 0.0)]), (0, 0, 0)),
+        ('foam', ring_strip([grown(line, 0.6), grown(line, 0.68), grown(line, 0.76)], SEA_Z + 0.012, [rgb('#FFFFFF', 0.0), rgb('#FFFFFF', 0.9), rgb('#FFFFFF', 0.0)]), (0, 0, 0)),
+    ]
+
+
 def pier():
     for i in range(14):
         box(6.25, -4.95 - i * 0.17, -0.1, 0.6, 0.15, 0.05, mat(WOOD_L if i % 2 else '#B98556'), 0.008)
@@ -201,18 +239,11 @@ def island():
     mesh([(p.x, p.y, 0) for p in right] + [(p.x, p.y, -0.16) for p in right], [(i, i + 1, i + 1 + n, i + n) for i in range(n - 1)], mat('#A98A5E', 0.95))
 
     # Yollar
-    for z, grow, color in ((-0.02, 0.05, '#C6AD78'), (-0.017, 0.0, '#E6D2A2')):
-        for i, (x0, y0, x1, y1) in enumerate(LAYOUT['roads']):
-            w = 0.31 + grow
-            box((x0 + x1) / 2, (y0 + y1) / 2, z, abs(x1 - x0) + 2 * w, abs(y1 - y0) + 2 * w, 0.026, mat(color, 0.95), 0)
-    for x0, y0, x1, y1 in LAYOUT['roads']:
-        for _ in range(int(3.2 * (abs(x1 - x0) + abs(y1 - y0)))):
-            t, w = rnd.random(), rnd.uniform(-0.22, 0.22)
-            x, y = x0 + (x1 - x0) * t + (w if x0 == x1 else 0), y0 + (y1 - y0) * t + (w if y0 == y1 else 0)
-            if abs(y + 5.35) > 0.6:
-                box(x, y, 0.0, rnd.uniform(0.08, 0.16), rnd.uniform(0.07, 0.11), 0.015, mat(rnd.choice(('#D3BC87', '#F0DFB6'))), 0.003, rnd.uniform(0, 1.5))
+    paths(LAYOUT['roads'], rnd)
     bridge(2.15, -5.35)
     pier()
+    for ends in LAYOUT['piers'].values():
+        jetty(*ends)
     # Pınar
     for x, y, r in ((-3.1, -5.2, 0.24), (-2.95, -5.6, 0.18), (-2.65, -5.05, 0.15), (-3.3, -5.5, 0.17)):
         dragon.rock(x, y, -0.02, r, (1.1, 1, 1.0), int(r * 100), 1).data.materials[0] = mat('#B8B4AB', 0.95)
@@ -232,11 +263,7 @@ def island():
         for k in (0, 1):
             q = i * 3 + k
             tris += [(q, q + 1, q + 4), (q, q + 4, q + 3)]
-    return [
-        ('sea', ring_strip([grown(line, 0.45), grown(line, 0.95), grown(line, 1.6), grown(line, 2.9)], SEA_Z, [rgb('#A9EBE6', 0.85), rgb('#7FDCE0', 0.75), rgb('#5CC6DA', 0.45), rgb('#4FBAD6', 0.0)]), (0, 0, 0)),
-        ('foam', ring_strip([grown(line, 0.6), grown(line, 0.68), grown(line, 0.76)], SEA_Z + 0.012, [rgb('#FFFFFF', 0.0), rgb('#FFFFFF', 0.9), rgb('#FFFFFF', 0.0)]), (0, 0, 0)),
-        ('water', raw(water, colors, tris), (0, 0, 0)),
-    ]
+    return [*shallows(line), ('water', raw(water, colors, tris), (0, 0, 0))]
 
 
 def to_shore(p, line):
@@ -265,7 +292,7 @@ def plant(rnd, line, segs):
     for _ in range(4200):
         x, y = rnd.uniform(-10, 10), rnd.uniform(-10, 10)
         p = Vector((x, y))
-        if in_plot(x, y, 0.16) or min(to_segment(x, y, r) for r in LAYOUT['roads']) < 0.46 or min(to_segment(x, y, s) for s in segs) < 0.5:
+        if in_plot(x, y, 0.16) or min(to_segment(x, y, r) for r in (*LAYOUT['roads'], *LAYOUT['piers'].values())) < 0.46 or min(to_segment(x, y, s) for s in segs) < 0.5:
             continue
         if to_shore(p, line) < 0.24 or (x > 5.6 and -7.5 < y < -4.7):
             continue

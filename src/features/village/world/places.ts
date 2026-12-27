@@ -1,7 +1,8 @@
 import { goalProgress } from '@/engine';
-import type { BuildingType, Contribution, Goal, GoalStructure } from '@/shared/types';
+import type { BuildingType, Contribution, Goal, GoalStructure, IslandId } from '@/shared/types';
 
 import { project, type Size, type ScreenPoint, type View } from './camera';
+import { isles, type Point } from './isles';
 import layout from './layout.json';
 
 /** Köyde dokunulabilen yer. */
@@ -15,10 +16,13 @@ export interface Place {
   height: number;
   /** İsim levhası bu yakınlığın altında gizlenir; yoksa `TAG_MIN_ZOOM`. */
   tagMinZoom?: number;
+  /** Verilirse isim levhası bu yakınlıktan sonra gizlenir. */
+  tagMaxZoom?: number;
 }
 
 export interface BuildingPlace extends Place {
   id: BuildingType;
+  island: IslandId;
 }
 
 export interface GoalPlace extends Place {
@@ -30,18 +34,42 @@ export interface GoalPlace extends Place {
 }
 
 const HALF: Partial<Record<BuildingType, number>> = { castle: 1.75, farm: 1.25, investment: 1.2 };
-const HEIGHT: Partial<Record<BuildingType, number>> = { castle: 2.6, investment: 3.2, farm: 0.9 };
+const HEIGHT: Partial<Record<BuildingType, number>> = {
+  castle: 3.2,
+  investment: 2,
+  farm: 0.9,
+  post: 2.4,
+  fuel: 1.8,
+  insurance: 1.7,
+};
 
-export const buildingPlaces: readonly BuildingPlace[] = (
-  Object.entries(layout.plots) as [BuildingType, number[]][]
-).map(([id, [x, y]]) => ({ id, x, y, half: HALF[id] ?? 1.05, height: HEIGHT[id] ?? 1.4 }));
+/** Bütün adaların binaları. Kapalı adanınkiler çizilmez. */
+export const buildingPlaces: readonly BuildingPlace[] = isles.flatMap(({ id: island, plots }) =>
+  (Object.entries(plots) as [BuildingType, Point][]).map(([id, { x, y }]) => ({
+    id,
+    island,
+    x,
+    y,
+    half: HALF[id] ?? 1.05,
+    height: HEIGHT[id] ?? 1.4,
+  }))
+);
 
 export function buildingPlace(type: BuildingType): BuildingPlace {
   return buildingPlaces.find(({ id }) => id === type) as BuildingPlace;
 }
 
-/** Ejderhanın dağdaki yeri. Yükseklik modeldeki düzlükle aynıdır. */
-export const perch = {
+/** Kale kulesinin seviyeye göre yüksekliği; `tools/models/buildings.py` içindeki `TERRACE` ile aynıdır. */
+const TERRACE = [0.95, 1.15, 1.4, 1.65, 1.85];
+
+/** Ejderhanın Kale'nin kulesindeki nöbet yeri. */
+export function castlePerch(level: number): Point & { z: number } {
+  const { x, y } = buildingPlace('castle');
+  return { x: x - 0.4, y: y + 0.4, z: TERRACE[level - 1] + 0.04 };
+}
+
+/** Ejderhanın mağarasının önündeki kayalık. */
+export const den = {
   x: buildingPlace('investment').x + 0.1,
   y: buildingPlace('investment').y + 0.55,
   z: 1.46,
@@ -53,6 +81,11 @@ export const TAG_MIN_ZOOM = 27;
 const TAG_REACH = 20;
 /** Karakter binanın önündeyken etiketin aşağı kaydığı piksel. */
 export const TAG_ASIDE = 21;
+
+export function showsTag({ tagMinZoom = TAG_MIN_ZOOM, tagMaxZoom = Infinity }: Place, zoom: number): boolean {
+  'worklet';
+  return zoom >= tagMinZoom && zoom < tagMaxZoom;
+}
 
 /** Dokunulan isim etiketi. Etiketler binaların üstünde çizildiği için önce onlara bakılır. */
 export function tagUnder<T extends Place>(
@@ -66,7 +99,7 @@ export function tagUnder<T extends Place>(
 ): T | null {
   return (
     places.find((place) => {
-      if (view.zoom < (place.tagMinZoom ?? TAG_MIN_ZOOM)) return false;
+      if (!showsTag(place, view.zoom)) return false;
       const { left, top } = project(tagPoint(place), view, size);
       const reach = (widths.get(place.id) ?? 0) / 2;
       const middle = place.id === occupied ? top + TAG_ASIDE : top;

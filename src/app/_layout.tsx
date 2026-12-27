@@ -4,7 +4,11 @@ import { Nunito_700Bold } from '@expo-google-fonts/nunito/700Bold';
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AccountGate } from '@/features/auth/account-gate';
+import { MailProvider } from '@/features/post/mail/mail-provider';
+import { AccountProvider } from '@/shared/account/account-provider';
 import { EntryProvider } from '@/shared/entry/entry-provider';
 import { FinanceProvider } from '@/shared/finance/finance-provider';
 import { IntroProvider } from '@/shared/intro/intro-provider';
@@ -40,16 +44,24 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={themes[colorScheme === 'dark' ? 'dark' : 'light']}>
-      <PreferencesProvider>
-        <FinanceProvider>
-          <IntroProvider>
-            <EntryProvider>
-              {/* Sekmeler `(tabs)` klasöründedir; diğer sayfalar onların üstüne açılır. */}
-              <Stack screenOptions={{ headerShown: false }} />
-            </EntryProvider>
-          </IntroProvider>
-        </FinanceProvider>
-      </PreferencesProvider>
+      <SafeAreaProvider>
+        <AccountProvider>
+          <AccountGate>
+            <PreferencesProvider>
+              <FinanceProvider>
+                <MailProvider>
+                  <IntroProvider>
+                    <EntryProvider>
+                      {/* Sekmeler `(tabs)` klasöründedir; diğer sayfalar onların üstüne açılır. */}
+                      <Stack screenOptions={{ headerShown: false }} />
+                    </EntryProvider>
+                  </IntroProvider>
+                </MailProvider>
+              </FinanceProvider>
+            </PreferencesProvider>
+          </AccountGate>
+        </AccountProvider>
+      </SafeAreaProvider>
     </ThemeProvider>
   );
 }

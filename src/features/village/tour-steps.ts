@@ -11,7 +11,7 @@ interface TourStep {
 /** Son adımda ve tanıtım bitince kamera köyün ortasında kalır. */
 export const setupPlace: Place = buildingPlace('castle');
 
-const mountain = regionPlaces.find(({ open }) => !open) ?? null;
+const carIsland = regionPlaces.find(({ island }) => island === 'car') ?? null;
 
 /** İlk açılıştaki tanıtım. Son adımdan sonra köyün adı ve başlangıç parası,
  * ardından dönem, bütçe ve hedefler sorulur. */
@@ -28,16 +28,12 @@ export const tourSteps: readonly TourStep[] = [
   },
   {
     title: 'Biriktirdikçe büyür',
-    text: 'Banka ve ejderhanın mağarası küçük başlar, koyduğun hedefe yaklaştıkça büyür. Dönem değişince sıfırlanmaz.',
+    text: 'Banka ve ejderhanın mağarası Ejderha Adası’nda. Küçük başlarlar, koyduğun hedefe yaklaştıkça büyür. Dönem değişince sıfırlanmaz.',
     place: buildingPlace('investment'),
   },
-  ...(mountain
-    ? [
-        {
-          title: 'Bulutların altında yeni adalar',
-          text: 'Çevredeki adalar henüz kapalı. Güncellemeler geldikçe bulutlar dağılacak ve köyün büyüyecek.',
-          place: mountain,
-        },
-      ]
-    : []),
+  {
+    title: 'Hayatına göre yeni adalar',
+    text: 'Araban ya da ailen için ayrı bir ada açabilirsin: bulutlarına dokunman yeter. Seviye ya da para istemez.',
+    place: carIsland,
+  },
 ];

@@ -2,6 +2,13 @@
   color-scheme: light dark;
 }
 
+/* Telefon tarayıcısının açılıp kapanan çubuğu ekranın altını örtmesin. */
+html,
+body {
+  height: 100dvh;
+  overscroll-behavior: none;
+}
+
 body {
   background-color: #4fbad6;
 }
@@ -9,5 +16,41 @@ body {
 @media (prefers-color-scheme: dark) {
   body {
     background-color: #2665af;
+  }
+}
+
+/* Tarayıcıda dokunma yerine fare ve klavye de var: üstüne gelince ve odaklanınca belli olsun. */
+[role='button'],
+[role='tab'],
+[role='radio'],
+a {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    filter 120ms ease,
+    opacity 120ms ease;
+}
+
+@media (hover: hover) {
+  [role='button']:hover,
+  [role='tab']:hover,
+  [role='radio']:hover,
+  a:hover {
+    filter: brightness(0.965);
+  }
+}
+
+:focus-visible {
+  outline: 3px solid #0e7a6d;
+  outline-offset: 2px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(74, 101, 121, 0.45) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
   }
 }

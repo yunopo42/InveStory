@@ -8,6 +8,7 @@ import {
   type MoneySummary,
 } from '@/engine';
 import { categoryLabels, incomeSourceLabels } from '@/shared/finance/categories';
+import { formatDate } from '@/shared/format/date';
 import { formatTl } from '@/shared/format/money';
 import type { Snapshot } from '@/shared/storage';
 import type { BuildingType, DateString, IncomeSource, Kurus, PeriodKey } from '@/shared/types';
@@ -88,15 +89,29 @@ export function buildingStats(
         { label: 'Bu dönem toplam gelir', value: formatTl(summary.incomeKurus) },
       ];
     }
+    case 'post': {
+      const asking = records.drafts.filter(({ candidates }) => candidates.length > 0).length;
+      return [
+        { label: 'Onay bekleyen', value: `${records.drafts.length} kayıt` },
+        ...(asking > 0 ? [{ label: 'Sana soracağım', value: `${asking} kayıt` }] : []),
+        { label: 'Okunan ekstre', value: `${records.statements.length}` },
+      ];
+    }
     default: {
       const inPeriod = (value: PeriodKey) =>
-        spendingSummary(type, records.transactions, records.budgets, value, startDay);
+        spendingSummary(type, records, value, startDay);
       const last = inPeriod(addPeriods(period, -1));
       const now = inPeriod(period);
+      const upcoming = records.payments
+        .filter(({ category, paidOn }) => category === type && paidOn === undefined)
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
       return [
         { label: `Bu dönem ${categoryLabels[type].toLocaleLowerCase('tr')}`, value: formatTl(now.spentKurus) },
         ...(now.budgetKurus === null ? [] : [{ label: 'Bütçe', value: formatTl(now.budgetKurus) }]),
         { label: 'Geçen dönem', value: formatTl(last.spentKurus) },
+        ...(upcoming
+          ? [{ label: `${upcoming.title}, ${formatDate(upcoming.dueDate)}`, value: formatTl(upcoming.amountKurus) }]
+          : []),
       ];
     }
   }

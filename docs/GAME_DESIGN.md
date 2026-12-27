@@ -1,6 +1,6 @@
 # Oyun tasarımı: adalar, karakter ve kolay kayıt
 
-**Durum: kabul edildi, adım adım yapılıyor.** Karakter, ejderhanın uçuşu ve cümleyle kayıt çalışıyor; adalar, yeni kategoriler, fiş, ekstre ve mail henüz kodda yok. Bugün çalışan kurallar `src/engine/README.md` içindedir. Yapım sırası [yol haritasındadır](PRODUCT_ROADMAP.md).
+**Durum: kabul edildi, çoğu yapıldı.** Karakter, cümleyle kayıt, dört ada, yeni kategoriler, yaklaşan ödeme, Posta Kulesi, ekstre ve mail çalışıyor. Fiş fotoğrafı ve yapay zekâ ile okuma henüz yok. Mail için gereken hesapların kurulumu [ayrı belgededir](MAIL_SETUP.md). Bugün çalışan kurallar `src/engine/README.md` içindedir. Yapım sırası [yol haritasındadır](PRODUCT_ROADMAP.md).
 
 ## Oyun tek cümlede
 
@@ -48,7 +48,18 @@ Sağlık ve giyim bugün "Diğer"e düşüyor. Mail ve ekstre okunmaya başlayı
 
 - Ada açıkken Ahır yalnızca toplu taşıma, taksi ve bileti gösterir. Ada kapalıyken araba giderleri de Ulaşım'da kalır.
 - Ada açılınca eski kayıtlar kendiliğinden taşınmaz. Kullanıcı isterse taşır.
-- Uygulama aynı dönemde birkaç yakıt kaydı görürse adayı bir kez önerir, kendisi açmaz.
+- Uygulama aynı dönemde üç yakıt kaydı görürse adayı bir kez önerir, kendisi açmaz.
+
+### Aile Adası
+
+| Bina | Harcama |
+|---|---|
+| Oyun Evi | Çocuk: mama, oyuncak |
+| Küçük Okul | Kreş ve okul ücreti |
+| Büyükler Evi | Aileye verilen destek, harçlık |
+| Hediye Dükkânı | Hediye ve özel günler |
+
+Ada kapalıyken okul giderleri Eğitim'e, diğerleri "Diğer"e yazılır.
 
 ### Ada kuralları
 
@@ -93,6 +104,8 @@ Sıra: Ana Köy, Ejderha Adası, sonra açılış sırasıyla diğerleri. Kapal�
 | Araba, aile | Kayıkla o adaya geçer |
 | Gelir | Çiftlikten Banka'ya kese taşır. Banka taşınınca iskeleye bırakır, kayık Ejderha Adası'na gider |
 
+- **Dokununca** kameraya döner, zıplar, döner ya da el sallar ve bir cümle söyler. Cümleler kayıtlardan gelir: onay bekleyenler, dönemin en çok harcananı, serbest para, dönemin kalan günü.
+- **Yola ya da iskeleye dokununca** oraya yürür ve orada kalır. Başka açık adadaysa kayıkla geçer. Yeni bir harcama girilince o binaya uğrar, sonra evine döner. Dokunulan yer yol değilse yerinden kıpırdamaz.
 - Kısa sürede çok kayıt girilirse en fazla üç uğrama oynar.
 - Ekstreden gelen eski kayıtlar tek tek oynamaz. Posta Kulesi'nden tek bir kutlama çıkar.
 - Harcama hiçbir zaman karakteri üzgün ya da cezalı göstermez.
@@ -141,13 +154,13 @@ Fotoğraf sunucuya gider; Claude işyerini, tarihi, toplamı ve kategori tahmini
 Ekstrenin görevi yalnızca eksikleri tamamlamaktır. Köy her gün eldeki kayıtlarla çalışır, ekstreyi beklemez.
 
 1. Kullanıcı ekstre dosyasını seçer ya da mail ile gelir.
-2. Satırlar okunur. Toplamları ekstrede yazan toplamı tutmuyorsa "eksik okunmuş olabilir" denir.
+2. Satırlar telefonda, yapay zekâ olmadan okunur. Toplamları ekstrede yazan toplamı tutmuyorsa "eksik okunmuş olabilir" denir.
 3. Her satır mevcut kayıtlarla karşılaştırılır: tutar aynı, tarih en fazla 3 gün farklı. Bir kayıt yalnızca bir satırla eşleşir.
 
 | Sonuç | Ne olur |
 |---|---|
 | Tek eşleşme | "Zaten kayıtlı", taslak açılmaz |
-| Birden fazla aday | Kullanıcıya sorulur |
+| Birden fazla aday, ya da taksitli alışveriş tek kayıt olarak yazılmış | Kullanıcıya sorulur |
 | Eşleşme yok | Eksik harcama, taslak olur |
 
 Eski bir döneme eklenen kayıt o dönemin geçmişini düzeltir. Bunun için yeni kod gerekmez, geçmiş zaten kayıtlardan hesaplanıyor.
@@ -161,18 +174,18 @@ Gider olmayan satırlar:
 | Taksit | Her dönem yalnızca o dönemin taksidi gider olur |
 | Nakit çekme | Nakit hesabına transfer |
 
-Bunlar için hesap türlerine **kredi kartı** eklenmelidir.
+Bunlar için hesap türlerine **kredi kartı** eklendi: harcadıkça eksiye iner, borcu ödeyince sıfıra döner. Kart hesabı yoksa ilk onayda, ekstredeki önceki borçla açılır.
 
-Parolalı PDF'i Claude açamaz. Bankanın ekstresi parolalıysa kullanıcı parolasız kopyasını ya da ekran görüntüsünü verir. Uygulama parola istemez ve saklamaz. Ekipteki herkes kendi bankasının ekstresiyle bunu denemelidir.
+Parolalı PDF okunamaz. Bankanın ekstresi parolalıysa kullanıcı parolasız kopyasını ya da satırların yazısını verir. Uygulama parola istemez ve saklamaz. Ekipteki herkes kendi bankasının ekstresiyle bunu denemelidir.
 
 ### Mail
 
 | Yol | Artısı | Eksisi |
 |---|---|---|
 | **Yönlendirme adresi (öneri)** | Posta kutusuna erişim istemez. Gmail, Outlook ve diğerlerinde çalışır | Kullanıcı bir kez yönlendirme kuralı kurar |
-| Gmail ile bağlanma | Kurulumu tek düğme | Gmail okuma izni Google'da "kısıtlı". Yayın için Google onayı ve her yıl güvenlik denetimi gerekir |
+| Gmail ile bağlanma | Kurulumu tek düğme | Gmail okuma izni Google'da "kısıtlı". Yayın için Google onayı, mailler sunucudan geçerse her yıl güvenlik denetimi de gerekir |
 
-Yönlendirme adresinde kullanıcı, uygulamanın verdiği kişisel adrese yalnızca banka ve alışveriş maillerini gönderen bir kural kurar. Uygulama diğer mailleri hiç görmez.
+Yönlendirme adresinde kullanıcı, uygulamanın verdiği kişisel adrese yalnızca banka ve alışveriş maillerini gönderen bir kural kurar. Uygulama diğer mailleri hiç görmez. Yapılan yol budur; kurulumu [ayrı belgede](MAIL_SETUP.md).
 
 Gmail bağlantısı onay almadan yalnızca elle eklenen deneme kullanıcılarıyla çalışır ve izin 7 günde bir yenilenir. Ekip içi deneme için yeterlidir, ürün için değildir.
 
@@ -202,20 +215,22 @@ Yaklaşık maliyet, ABD doları sentiyle. Belgelerdeki fiyat ve sınırlardan he
 - Opus 5.6 istekleri 30 gün saklar. Bu, kullanıcıya gösterilen metinde yazmalıdır.
 - **Ekip dışından birinin verisi alınmadan önce KVKK için uzman görüşü gerekir.** Veri yurt dışına çıkar; düzenli aktarımda yalnızca açık rıza yetmez, Kurul'a bildirilen standart sözleşme gibi bir güvence gerekir.
 
-## Kodda neler değişir
+## Kodda nerede
 
-| Alan | Değişiklik |
+| Alan | İçerik |
 |---|---|
-| `src/shared/types.ts` | Yeni kategoriler, `islands` (ad, açıldığı ve kapandığı gün), kredi kartı hesabı, taksit bilgisi, taslak, seçilen karakter |
+| `src/shared/types.ts` | Kategoriler, `IslandPeriod` (ada, açıldığı ve kapandığı gün), kart hesabı, taksit, iade, taslak, ekstre |
 | `src/engine` | Kategorinin adası, açık adalara göre kale, yaklaşan ödeme, iade, ekstre eşleştirme |
-| `src/shared/storage` | `drafts`, `islands`, `merchantRules` listeleri ve yedek denetimi. Eski yedekler açılmaya devam eder |
-| `src/features/village/world` | Ada başına arsalar, ada şeridi, karakter, iskele ve kayık |
-| `tools/models` | Büyütülmüş adalar, yeni binalar |
-| `supabase` | Giriş, tablolar, okuma fonksiyonu, mail alma |
+| `src/shared/storage` | `islands`, `payments`, `drafts`, `statements`, `merchantRules` listeleri ve yedek denetimi. Eski yedekler açılır |
+| `src/features/village` | Ada şeridi, adayı açma ve kapatma, iskele ve kayık |
+| `src/features/post` | Posta Kulesi: ekstre okuma, mail, taslaklar, topluca onay |
+| `src/features/goals` | Yaklaşan ödeme |
+| `tools/models/island_buildings.py` | Yeni binalar |
+| `supabase` | Mail alma ve köyün hesapta saklanması |
 
 - Kayıt adasını taşımaz, yalnızca kategori taşır. Ada kategoriden bulunur; tek doğru kaynak kalır.
-- Bugünkü ek adaların yarıçapı 3-3,6 birim, binaların arası 3,6 birimdir. Üç dört bina sığması için adalar büyütülmelidir.
-- Her yeni harcama binası altı model ve yaklaşık 0,8 MB demektir (bugün toplam 11 MB). Kapalı adanın modelleri belleğe alınmaz.
+- Bina kurulan adaların yarıçapı 5,2 birimdir, bulut altında kalanlarınki 3,2-3,3. Üç dört bina bu yüzden sığar.
+- Her yeni harcama binası altı model demektir. Bütün modeller bugün 19 MB'tır. Kapalı adanın modelleri belleğe alınmaz.
 
 ## Verilen kararlar
 
@@ -235,6 +250,6 @@ Yunus Emre 26 Aralık 2026'da önerilerin hepsini kabul etti. Ekipte itirazı ol
 
 - Claude: [görsel okuma](https://platform.claude.com/docs/en/build-with-claude/vision), [PDF okuma ve sınırları](https://platform.claude.com/docs/en/build-with-claude/pdf-support)
 - Google: [kısıtlı izinler](https://support.google.com/cloud/answer/13464325), [onay ve yıllık denetim](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification), [deneme modunda 7 günlük izin](https://developers.google.com/identity/protocols/oauth2), [Gmail'de süzerek yönlendirme](https://support.google.com/mail/answer/10957)
-- Mail alma hizmeti örneği: [Postmark](https://postmarkapp.com/developer/user-guide/inbound/parse-an-email)
+- Mail alma hizmeti: [Resend](https://resend.com/docs/dashboard/receiving/introduction)
 - KVKK: [yurt dışına aktarım](https://www.kvkk.gov.tr/Icerik/2053/Yurtdisina-Aktarim)
 - Konuşma tanıma paketi: [expo-speech-recognition](https://github.com/jamsch/expo-speech-recognition)

@@ -2,16 +2,16 @@ import { Group, Mesh, RingGeometry, type Object3D } from 'three';
 
 import type { BuildingType } from '@/shared/types';
 
+import type { Boat } from './boat';
 import type { GroundPoint } from './camera';
 import type { WorldMaterials } from './materials';
 import { createModel, type MeshPart } from './models';
 import { buildingPlace } from './places';
-import { findVisit, frontOf } from './roads';
-import { roadHeight } from './villagers';
+import { afloat, findVisit, frontOf, roadHeight, wayOut } from './roads';
 import { routeLength, Walk } from './walk';
 
 /** Karakterin vardığı yerde yaptığı. */
-type Act = 'shop' | 'eat' | 'watch' | 'read' | 'mount' | 'greet' | 'fill' | 'deliver';
+type Act = 'shop' | 'eat' | 'watch' | 'read' | 'mount' | 'greet' | 'fill' | 'deliver' | 'work' | 'play';
 type Held = 'basket' | 'book' | 'bowl' | 'sack' | 'ticket' | 'horse';
 
 interface Stop {
@@ -25,6 +25,13 @@ const ACTS: Partial<Record<BuildingType, Act>> = {
   entertainment: 'watch',
   education: 'read',
   transport: 'mount',
+  clothing: 'shop',
+  gifts: 'shop',
+  fuel: 'work',
+  repair: 'work',
+  insurance: 'read',
+  school: 'read',
+  child: 'play',
 };
 const ACT_SECONDS: Record<Act, number> = {
   shop: 2.6,
@@ -35,18 +42,29 @@ const ACT_SECONDS: Record<Act, number> = {
   greet: 2.4,
   fill: 1.6,
   deliver: 1.4,
+  work: 4,
+  play: 4,
 };
 /** Vardığı yerde elinde duran. */
 const HOLDS: Partial<Record<Act, Held>> = { eat: 'bowl', read: 'book', watch: 'ticket' };
 /** Oradan ayrılırken yanına aldığı. */
 const TAKES: Partial<Record<Act, Held>> = { shop: 'basket', mount: 'horse', fill: 'sack' };
 
+/** Dokununca verdiği tepkiler; her dokunuşta sıradaki oynar. */
+type Reaction = 'hop' | 'spin' | 'cheer';
+const REACTIONS: readonly Reaction[] = ['hop', 'spin', 'cheer'];
+const REACTION_SECONDS = 1.6;
+
 /** Kalabalığın içinde seçilsin diye köylülerden biraz iridir. */
 const SIZE = 1.5;
+/** Başının tepesi. Dokunma alanı ve konuşma balonu buna göre durur. */
+export const RESIDENT_HEIGHT = 0.64;
 const WALK_SPEED = 1.25;
 const RIDE_SPEED = 2.6;
 /** Uzak binaya da en geç bu kadar saniyede varır. */
 const WALK_SECONDS = 6;
+/** Kayıkla geçilen yol daha uzundur; bu sınıra kadar hızlanır. */
+const CROSSING_SECONDS = 15;
 /** Kısa sürede çok kayıt girilirse yalnızca son bu kadarı oynanır. */
 const MAX_TRIPS = 3;
 const FACING_CAMERA = Math.PI / 4;
@@ -82,13 +100,22 @@ export class Resident {
   private trips: Stop[][] = [];
   private stops: Stop[] = [];
   private walk: Walk | null = null;
+  private boat: Boat | null = null;
   private act: { act: Act; seconds: number } | null = null;
   private carrying: Held | null = null;
   private at: GroundPoint = home[0];
   /** En son durduğu ya da gitmekte olduğu yer. */
   private station: readonly GroundPoint[] = home;
-  private building: BuildingType = 'housing';
+  /** İşi bitince döndüğü yer: evi ya da kullanıcının yolda dokunduğu nokta. */
+  private rest: readonly GroundPoint[] = home;
+  /** Yürüyüşü yarıda kesildiyse yeni yola nereden çıkacağı. */
+  private from: readonly GroundPoint[] | null = null;
+  private building: BuildingType | null = 'housing';
+  private reaction: { kind: Reaction; seconds: number } | null = null;
+  private greetings = 0;
   private heading = FACING_CAMERA;
+  /** Kayıkta ayakta durur, yürümez. */
+  private rowing = false;
   private time = 0;
   private stride = 0;
 
@@ -115,12 +142,34 @@ export class Resident {
     this.held = Object.fromEntries(items.children.map((part) => [part.name, part]));
     this.group.add(...items.children);
     this.group.visible = true;
+    if (this.boat) this.boat.group.visible = true;
     this.update(0);
   }
 
-  /** Bir binaya giderken, oradayken ve dönerken bulunduğu yer; evindeyse `null`. */
+  /** Adalara geçtiği kayık. O yokken iskelede bekler. */
+  setBoat(boat: Boat): void {
+    this.boat = boat;
+    boat.group.visible = this.group.visible;
+  }
+
+  /**
+   * Bir binaya giderken, oradayken ve dönerken bulunduğu yer; evindeyse `null`. Kullanıcının gönderdiği
+   * yere yürürken de `null`: orası zaten ekrandadır, kamera kıpırdamaz.
+   */
   get traveller(): GroundPoint | null {
-    return this.group.visible && (this.walk || this.act) ? this.at : null;
+    const strolls = this.rest !== home && this.stops.length === 0;
+    return this.group.visible && (this.act || (this.walk && !strolls)) ? this.at : null;
+  }
+
+  /** Ayağının bastığı yer; köyde değilse `null`. */
+  get position(): Required<GroundPoint> | null {
+    return this.group.visible ? { ...this.at, z: roadHeight(this.at) } : null;
+  }
+
+  /** Kullanıcının gönderdiği ama henüz varmadığı yer. */
+  get aim(): GroundPoint | null {
+    const busy = this.walk || this.act || this.stops.length > 0;
+    return this.group.visible && this.rest !== home && busy ? this.rest[0] : null;
   }
 
   /** Önünde durduğu bina; yoldaysa `null`. */
@@ -130,14 +179,31 @@ export class Resident {
 
   leave(): void {
     this.group.visible = false;
+    if (this.boat) this.boat.group.visible = false;
     this.trips = [];
     this.stops = [];
     this.walk = null;
     this.act = null;
+    this.reaction = null;
     this.carrying = null;
     this.at = home[0];
     this.station = home;
+    this.rest = home;
+    this.from = null;
     this.building = 'housing';
+  }
+
+  /** Dokununca kameraya döner ve sevinir, sonra kaldığı yerden devam eder. */
+  greet(): void {
+    if (this.still) return;
+    this.reaction = { kind: REACTIONS[this.greetings % REACTIONS.length], seconds: 0 };
+    this.greetings += 1;
+  }
+
+  /** Yoldaki bir noktaya yürür ve orada kalır. Bir binadaysa önce işini bitirir. */
+  walkTo(point: GroundPoint): void {
+    this.rest = [point];
+    this.turnBack();
   }
 
   /** Gider girilince o binaya uğrar. */
@@ -156,12 +222,24 @@ export class Resident {
 
   private go(trip: Stop[]): void {
     this.trips = [...this.trips, trip].slice(-MAX_TRIPS);
+    this.rest = home;
+    this.turnBack();
+  }
+
+  /** Gidecek binası olmadan yürüyorsa bulunduğu yerden yeni yola çıkar. */
+  private turnBack(): void {
+    if (!this.walk || this.stops.length > 0) return;
+    this.from = wayOut(this.walk.ahead, this.station.slice(1));
+    this.walk = null;
   }
 
   update(delta: number): void {
     this.time += delta;
     if (!this.group.visible) return;
-    if (this.act) this.perform(this.act, delta);
+    if (this.reaction) {
+      this.reaction.seconds += delta;
+      if (this.reaction.seconds >= REACTION_SECONDS) this.reaction = null;
+    } else if (this.act) this.perform(this.act, delta);
     else if (this.walk && !this.walk.done) this.step(this.walk, delta);
     else this.decide();
     this.place();
@@ -172,13 +250,15 @@ export class Resident {
     walk.advance(delta);
     this.at = walk.position;
     this.heading = walk.heading ?? this.heading;
-    this.stride += delta * walk.speed * 7.5;
+    this.rowing = afloat(this.at) > 0;
+    if (!this.rowing) this.stride += delta * walk.speed * 7.5;
+    if (afloat(this.at) === 1) this.boat?.carry(this.at, this.heading);
     if (!walk.done) return;
     this.walk = null;
     const stop = this.stops.shift();
     if (stop) this.begin(stop.act);
     else {
-      // Evine döndü.
+      // Evine döndü ya da gönderildiği yere vardı.
       this.carrying = null;
       this.heading = FACING_CAMERA;
     }
@@ -197,14 +277,15 @@ export class Resident {
     this.carrying = TAKES[current.act] ?? null;
   }
 
-  /** Sıradaki durağa, yoksa evine yollanır. */
+  /** Sıradaki durağa, yoksa kalacağı yere yollanır. */
   private decide(): void {
     if (this.stops.length === 0) this.stops = this.trips.shift() ?? [];
     const next = this.stops[0];
-    const target = next ? stationOf(next.at) : home;
-    const from = this.station;
+    const target = next ? stationOf(next.at) : this.rest;
+    const from = this.from ?? this.station;
+    this.from = null;
     this.station = target;
-    this.building = next?.at ?? 'housing';
+    this.building = next?.at ?? (target === home ? 'housing' : null);
     if (this.still || Math.hypot(target[0].x - from[0].x, target[0].y - from[0].y) < 0.01) {
       // Hareket azaltılmışsa yürümeden orada belirir.
       this.at = target[0];
@@ -217,19 +298,23 @@ export class Resident {
     }
     const route = findVisit(from, target);
     const slowest = this.carrying === 'horse' ? RIDE_SPEED : WALK_SPEED;
-    this.walk = new Walk(route, Math.max(slowest, routeLength(route) / WALK_SECONDS));
+    const water = route.find((point) => afloat(point) === 1);
+    const seconds = water ? CROSSING_SECONDS : WALK_SECONDS;
+    this.walk = new Walk(route, Math.max(slowest, routeLength(route) / seconds));
+    // Kayık, binileceği iskelede bekler.
+    if (water) this.boat?.moor(water);
   }
 
   private place(): void {
     this.group.position.set(this.at.x, roadHeight(this.at) + 0.01, -this.at.y);
-    this.group.rotation.y = this.heading;
+    this.group.rotation.y = this.reaction ? FACING_CAMERA + turnOf(this.reaction) : this.heading;
   }
 
   private pose(): void {
     const { head, arm_l: left, arm_r: right, leg_l: leftLeg, leg_r: rightLeg } = this.parts;
     if (!head) return;
     const { act, carrying } = this;
-    const walking = this.walk !== null;
+    const walking = this.walk !== null && !this.rowing && !this.reaction;
     const riding = carrying === 'horse';
     const swing = walking && !riding ? Math.sin(this.stride) * 0.6 : 0;
     const breath = this.still ? 0 : Math.sin(this.time * 1.9);
@@ -260,10 +345,36 @@ export class Resident {
       right.rotation.set(-0.95, 0, -0.12);
     }
 
-    if (act) this.actOut(act, breath);
-    else if (!walking && !this.still) {
+    if (this.reaction) this.react(this.reaction, item === null);
+    else if (act) this.actOut(act, breath);
+    else if (this.walk === null && !this.still) {
       head.rotation.y = Math.sin(this.time * 0.5) * 0.3;
       if (this.time % WAVE.every < WAVE.lasts) this.waveWith(right);
+    }
+  }
+
+  /** Dokunulunca yaptığı. Elleri doluysa kollarını oynatmaz. */
+  private react({ kind, seconds }: { kind: Reaction; seconds: number }, freeHands: boolean): void {
+    const { head, arm_l: left, arm_r: right } = this.parts;
+    const part = seconds / REACTION_SECONDS;
+    const swell = Math.sin(part * Math.PI);
+    switch (kind) {
+      case 'hop':
+        this.person.position.y += Math.abs(Math.sin(part * Math.PI * 3)) * 0.12;
+        if (!freeHands) break;
+        left.rotation.set(-2.7 * swell, 0, -0.2 - Math.sin(seconds * 12) * 0.2);
+        right.rotation.set(-2.7 * swell, 0, 0.2 + Math.sin(seconds * 12) * 0.2);
+        break;
+      case 'spin':
+        this.person.position.y += swell * 0.1;
+        if (!freeHands) break;
+        left.rotation.set(0, 0, -1.35 * swell);
+        right.rotation.set(0, 0, 1.35 * swell);
+        break;
+      case 'cheer':
+        head.rotation.z = Math.sin(seconds * 7) * 0.16 * swell;
+        if (freeHands) this.waveWith(right);
+        break;
     }
   }
 
@@ -300,6 +411,17 @@ export class Resident {
       case 'greet':
         this.waveWith(right);
         break;
+      case 'work':
+        // Kolu çevirir, anahtarı sıkar.
+        right.rotation.set(-1.5 + Math.sin(seconds * 7) * 0.5, 0, Math.cos(seconds * 7) * 0.3);
+        left.rotation.x = -0.9;
+        head.rotation.x = 0.14;
+        break;
+      case 'play':
+        left.rotation.set(-2.7, 0, -0.2 - Math.sin(seconds * 9) * 0.3);
+        right.rotation.set(-2.7, 0, 0.2 + Math.sin(seconds * 9) * 0.3);
+        this.person.position.y = Math.abs(Math.sin(seconds * 6)) * 0.09;
+        break;
       case 'mount':
       case 'deliver':
         break;
@@ -309,4 +431,12 @@ export class Resident {
   private waveWith(arm: Object3D): void {
     arm.rotation.set(-0.15, 0, 2.5 + Math.sin(this.time * 10) * 0.32);
   }
+}
+
+/** Tepki sırasında kendi çevresinde döndüğü açı. */
+function turnOf({ kind, seconds }: { kind: Reaction; seconds: number }): number {
+  if (kind !== 'spin') return 0;
+  const part = Math.min(1, seconds / REACTION_SECONDS);
+  // Yavaş başlar, yavaş biter.
+  return part * part * (3 - 2 * part) * Math.PI * 2;
 }

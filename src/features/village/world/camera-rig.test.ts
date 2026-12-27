@@ -48,6 +48,64 @@ test('kullanıcı haritayı sürükleyince izleme bırakılır ve geri dönülme
   expect(rig.view).not.toEqual(moved);
 });
 
+test('yana hızlı kaydırmak sıradaki adaya geçirir, yavaş sürüklemek haritayı gezdirir', () => {
+  const rig = rigOnPhone();
+  rig.setOpen(['home', 'dragon', 'car']);
+  expect(rig.island).toBe('home');
+
+  rig.drag(-60, 0);
+  rig.release(-300, 0);
+  expect(rig.island).toBe('home');
+
+  rig.goTo('home');
+  rig.drag(-60, 0);
+  rig.release(-1600, 100);
+  expect(rig.island).toBe('dragon');
+  run(rig, null, 5);
+  expect(rig.island).toBe('dragon');
+
+  rig.drag(-80, 0);
+  rig.release(-1600, 0);
+  expect(rig.island).toBe('car');
+  run(rig, null, 5);
+  rig.drag(80, 0);
+  rig.release(1600, 0);
+  expect(rig.island).toBe('dragon');
+});
+
+test('ilk ve son adada hızlı kaydırınca başa sarmaz', () => {
+  const rig = rigOnPhone();
+  rig.setOpen(['home', 'dragon']);
+  rig.drag(60, 0);
+  rig.release(1600, 0);
+  expect(rig.island).toBe('home');
+});
+
+test('başka adadaki olayı gösterip geri döner, dokunulursa orada kalır', () => {
+  const rig = rigOnPhone();
+  rig.setOpen(['home', 'dragon']);
+  const before = rig.view;
+  rig.show('dragon', 3);
+  run(rig, null, 2);
+  expect(rig.island).toBe('dragon');
+  run(rig, null, 5);
+  expect(rig.view.x).toBeCloseTo(before.x, 1);
+
+  rig.show('dragon', 3);
+  run(rig, null, 2);
+  rig.drag(4, 0);
+  rig.release(0, 0);
+  run(rig, null, 5);
+  expect(rig.island).toBe('dragon');
+});
+
+test('ekranın çok uzağındaki karakterin peşine düşmez', () => {
+  const rig = rigOnPhone();
+  const before = rig.view;
+  run(rig, { x: 18, y: -5 }, 2);
+  expect(rig.view).toEqual(before);
+});
+
 test('hareket azaltılmışsa kamera karakteri izlemez', () => {
   const rig = rigOnPhone(true);
   const before = rig.view;

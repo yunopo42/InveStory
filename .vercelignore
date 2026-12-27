@@ -1,0 +1,14 @@
+# Yayında gerekmeyenler. `.env` hiçbir zaman gönderilmez; değerler Vercel'in ayarlarında durur.
+.env
+.env.*
+.expo
+.claude
+.github
+.vercel
+node_modules
+dist
+docs
+supabase
+tools
+assets/buildings
+**/*.test.ts

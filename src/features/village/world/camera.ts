@@ -1,3 +1,5 @@
+import type { Isle } from './isles';
+
 /**
  * Kameranın matematiği. Kamera hep aynı yönden bakar; yalnızca baktığı nokta ve yakınlık değişir.
  *
@@ -33,11 +35,15 @@ const DEPTH = 0.5;
 const HEIGHT = Math.sqrt(3) / 2;
 
 /** Kameranın gezebildiği alan, ekran yönlerinde (sağ, derinlik): bulutların altındaki adalara kadar. */
-const BOUNDS = { right: 14, near: -20, far: 17 };
+const BOUNDS = { left: -11, right: 13, near: -20, far: 26 };
+/** Haritanın ortası; en uzak görünümde ekranın ortasıdır. */
+const MIDDLE = { right: 1.3, depth: 3 };
+/** Kamera, en uzak görünümün bu kadar katı daha yaklaşınca serbestçe gezer. */
+const FREE_ZOOM = 0.9;
 const MAX_ZOOM = 120;
 /** En uzak görünüm: haritanın tamamı, genişliği ve ekrandaki yüksekliği. */
-const WORLD_WIDTH = 28;
-const WORLD_HEIGHT = 25;
+const WORLD_WIDTH = 30;
+const WORLD_HEIGHT = 30;
 /** Açılışta geniş ekranda köyün kapladığı yükseklik. */
 const START_HEIGHT = 11;
 /** Açılışta ekrana sığan genişlik. */
@@ -73,8 +79,12 @@ export function zoomLimits(size: Size): { min: number; max: number } {
 
 export function clampView(view: View, size: Size): View {
   const { min, max } = zoomLimits(size);
-  const right = clamp((view.x + view.y) * HALF_ROOT, -BOUNDS.right, BOUNDS.right);
-  const depth = clamp((view.y - view.x) * HALF_ROOT, BOUNDS.near, BOUNDS.far);
+  // En uzaktan bakınca harita ortalanır, yaklaştıkça kenarlarına kadar gezilir.
+  const room = clamp((view.zoom / min - 1) / FREE_ZOOM, 0, 1);
+  const within = (value: number, middle: number, from: number, to: number) =>
+    clamp(value, middle + (from - middle) * room, middle + (to - middle) * room);
+  const right = within((view.x + view.y) * HALF_ROOT, MIDDLE.right, BOUNDS.left, BOUNDS.right);
+  const depth = within((view.y - view.x) * HALF_ROOT, MIDDLE.depth, BOUNDS.near, BOUNDS.far);
   return {
     x: (right - depth) * HALF_ROOT,
     y: (right + depth) * HALF_ROOT,
@@ -83,12 +93,20 @@ export function clampView(view: View, size: Size): View {
 }
 
 export function startView(size: Size): View {
-  // Kale ortada; arkasındaki ejderha da görünsün diye biraz geriye bakılır.
+  // Kale ortada; kulesindeki ejderha da görünsün diye biraz geriye bakılır.
   const zoom = Math.max(
     zoomLimits(size).min,
     Math.min(size.width / START_WIDTH, size.height / START_HEIGHT)
   );
   return clampView({ x: -0.7, y: 0.7, zoom }, size);
+}
+
+/** Adanın tamamını gösteren görünüm. Ana Köy kendi açılış görünümüyle gelir. */
+export function islandView({ id, x, y, radius }: Pick<Isle, 'id' | 'x' | 'y' | 'radius'>, size: Size): View {
+  if (id === 'home') return startView(size);
+  const zoom = Math.min(size.width / (radius * 2.05), size.height / (radius * 1.9));
+  // Üstte özet kartı durduğu için ada ortanın biraz altında görünür.
+  return focusOn({ x, y }, zoom, -size.height * 0.02, size);
 }
 
 export function pan(view: View, left: number, top: number, size: Size): View {

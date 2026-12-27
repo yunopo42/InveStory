@@ -1,4 +1,4 @@
-import { accountBalances, moneySummary, SPENDING_BUILDINGS } from '@/engine';
+import { accountBalances, moneySummary } from '@/engine';
 import {
   mockAccounts,
   mockBudgets,
@@ -10,12 +10,15 @@ import {
 } from '@/shared/mock';
 import { buildingInfo } from '@/shared/finance/building-info';
 import { formatTl } from '@/shared/format/money';
+import type { Snapshot } from '@/shared/storage';
+import { emptySnapshot } from '@/shared/storage/backup';
 import type { BuildingType, DragonMood } from '@/shared/types';
 
 import { buildingStats } from './building-stats';
 import { dragonText } from './dragon-text';
 
-const records = {
+const records: Snapshot = {
+  ...emptySnapshot,
   accounts: mockAccounts,
   transactions: mockTransactions,
   transfers: mockTransfers,
@@ -23,7 +26,7 @@ const records = {
   investments: mockInvestments,
   goals: mockGoals,
   contributions: mockContributions,
-  targets: [{ id: 't', building: 'investment' as const, targetKurus: 5000000, fromKurus: 0, since: '2026-12-01' }],
+  targets: [{ id: 't', building: 'investment', targetKurus: 5000000, fromKurus: 0, since: '2026-12-01' }],
 };
 const input = {
   records,
@@ -66,7 +69,6 @@ test('her binanın kartında sayı ve ad vardır', () => {
   for (const type of Object.keys(buildingInfo) as BuildingType[]) {
     expect(buildingStats(type, input).length).toBeGreaterThan(0);
   }
-  expect(SPENDING_BUILDINGS).toHaveLength(6);
 });
 
 test('ejderha hiçbir ruh hâlinde kullanıcıyı suçlamaz', () => {

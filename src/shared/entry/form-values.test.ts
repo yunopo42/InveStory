@@ -12,6 +12,7 @@ const values: TransactionValues = {
   amount: '1.250,50',
   category: 'restaurant',
   incomeSource: 'salary',
+  refund: false,
   accountId: 'acc',
   note: '  Yemek ',
   date: '24.12.2026',

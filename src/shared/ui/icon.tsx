@@ -29,6 +29,7 @@ const icons = {
   lock: { ios: 'lock.fill', android: 'lock', web: 'lock' },
   calendar: { ios: 'calendar', android: 'calendar_month', web: 'calendar_month' },
   history: { ios: 'clock.arrow.circlepath', android: 'history', web: 'history' },
+  mail: { ios: 'envelope.fill', android: 'mail', web: 'mail' },
   star: { ios: 'star.fill', android: 'star', web: 'star' },
 } satisfies Record<string, IconNames>;
 

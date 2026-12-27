@@ -2,17 +2,22 @@ import type { GroundPoint } from './camera';
 
 export type Spot = Required<GroundPoint>;
 
-/** Yuvadan sonra sırayla geçilen noktalar: [x, y, yükseklik]. Hepsi yuvada biter. */
-const PATROLS = [
-  // Köyün çevresinde geniş tur
-  [[-0.6, 5.6, 3.3], [4.6, 4.4, 3.5], [7.4, -0.4, 3.4], [4.4, -5.4, 3.2], [-0.4, -7.2, 3.1], [-5, -4.2, 3.3], [-6.4, 0.6, 2.9]],
-  // Kalenin çevresinde alçak tur
-  [[-0.4, 4.4, 3.4], [3.2, 2.8, 3.7], [3.4, -2.2, 3.7], [-0.6, -3.8, 3.4], [-3.8, -1.4, 3.3]],
-  // Denizden dolanıp kalenin üstünden dönüş
-  [[-7.6, 5.4, 2.6], [-9.4, 0.4, 2.2], [-6.6, -5, 3], [-0.6, -3.4, 4.3], [2.6, 1, 4.9], [0.4, 4.6, 3.8]],
-] as const;
+type Point = readonly [number, number, number];
 
-export const PATROL_COUNT = PATROLS.length;
+/** Kaleden kalkınca sırayla geçilen noktalar: [x, y, yükseklik]. Hepsi kalede biter. */
+export const PATROLS: readonly (readonly Point[])[] = [
+  // Köyün çevresinde geniş tur
+  [[0.1, 2.4, 3.6], [1.8, 5.2, 3.6], [5, 4, 3.5], [7.4, -0.4, 3.4], [4.4, -5.4, 3.2], [-0.4, -7.2, 3.1], [-5, -4.2, 3.3], [-5.4, 0.6, 3.4], [-2.4, 1.6, 4]],
+  // Kalenin çevresinde alçak tur
+  [[-0.6, 1.9, 3.7], [1.6, 4.2, 3.7], [4, 2, 3.7], [3.4, -2.2, 3.7], [-0.6, -3.8, 3.5], [-3.6, -1.6, 3.5], [-3.3, 1.2, 3.8], [-1.7, 2, 3.8]],
+  // Denizden dolanıp kalenin üstünden dönüş
+  [[-2, 1.6, 3.4], [-7.2, 4.6, 2.9], [-9.4, 0.4, 2.2], [-6.6, -5, 3], [-0.6, -3.4, 4.6], [2.4, 0.4, 5], [2, 2.6, 4.8], [0.4, 2.8, 4.3]],
+];
+
+/** Kaleden ine: denizin üstünden Ejderha Adası'na. */
+export const TO_DEN: readonly Point[] = [[-2, 1.6, 3.6], [-7.4, 5, 4], [-12.6, 7.4, 3.8]];
+export const FROM_DEN: readonly Point[] = [[-13, 7, 3.4], [-7.4, 5.4, 4], [-2.4, 2.4, 4]];
+
 /** Saniyede uçulan yol. */
 const CRUISE_SPEED = 2.5;
 /** Yolun kalkış ve iniş için ayrılan payı; buralarda yavaşlar. */
@@ -30,22 +35,19 @@ export interface FlightPose extends Spot {
   heading: number;
   bank: number;
   pitch: number;
-  /** 0 yuvada, 1 tam uçuşta. */
+  /** 0 yerde, 1 tam uçuşta. */
   airborne: number;
 }
 
-type Point = readonly [number, number, number];
-
-/** Yuvadan başlayıp yuvada biten bir uçuş. */
+/** Bir yerden kalkıp bir yere konan uçuş. */
 export class Flight {
   readonly seconds: number;
-  /** Kapalı eğrinin sık aralıklı noktaları ve her birine kadarki yol. */
+  /** Eğrinin sık aralıklı noktaları ve her birine kadarki yol. */
   private readonly points: readonly Point[];
   private readonly reached: readonly number[];
 
-  constructor(home: Spot, index: number) {
-    const stops: Point[] = [[home.x, home.y, home.z], ...PATROLS[index % PATROLS.length]];
-    this.points = closedCurve(stops);
+  constructor(from: Spot, stops: readonly Point[], to: Spot) {
+    this.points = smoothCurve([[from.x, from.y, from.z], ...stops, [to.x, to.y, to.z]]);
     let length = 0;
     this.reached = this.points.map((point, i) => (length += i === 0 ? 0 : distance(point, this.points[i - 1])));
     this.seconds = length / CRUISE_SPEED / (1 - EASE);
@@ -75,7 +77,7 @@ export class Flight {
 
   private pointAt(along: number): Point {
     const total = this.reached[this.reached.length - 1];
-    const target = (along - Math.floor(along === 1 ? 0 : along)) * total;
+    const target = clamp(along, 0, 1) * total;
     const next = Math.max(1, this.reached.findIndex((length) => length >= target));
     const [from, to] = [this.points[next - 1], this.points[next]];
     const k = (target - this.reached[next - 1]) / (this.reached[next] - this.reached[next - 1]);
@@ -95,10 +97,11 @@ function distance(a: Point, b: Point): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 }
 
-/** Verilen noktalardan geçip başa dönen yumuşak eğri (Catmull-Rom). İlk ve son nokta aynıdır. */
-function closedCurve(stops: readonly Point[]): Point[] {
-  const stop = (i: number) => stops[(i + stops.length) % stops.length];
-  const curve = stops.flatMap((_, i) => {
+/** Verilen noktalardan geçen yumuşak eğri (Catmull-Rom). */
+function smoothCurve(stops: readonly Point[]): Point[] {
+  const last = stops.length - 1;
+  const stop = (i: number) => stops[clamp(i, 0, last)];
+  const curve = stops.slice(1).flatMap((_, i) => {
     const [a, b, c, d] = [stop(i - 1), stop(i), stop(i + 1), stop(i + 2)];
     return Array.from({ length: STEPS }, (__, step) => {
       const t = step / STEPS;
@@ -111,7 +114,7 @@ function closedCurve(stops: readonly Point[]): Point[] {
       ) as unknown as Point;
     });
   });
-  return [...curve, stops[0]];
+  return [...curve, stops[last]];
 }
 
 /** Bir açıdan ötekine kısa yoldan dönüş. */

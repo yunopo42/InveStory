@@ -8,6 +8,16 @@ export const categoryLabels: Record<TransactionCategory, string> = {
   transport: 'Ulaşım',
   education: 'Eğitim',
   entertainment: 'Eğlence',
+  health: 'Sağlık',
+  clothing: 'Giyim',
+  fuel: 'Yakıt',
+  repair: 'Araç bakımı',
+  insurance: 'Sigorta ve vergi',
+  tolls: 'Otopark ve geçiş',
+  child: 'Çocuk',
+  school: 'Kreş ve okul',
+  support: 'Aileye destek',
+  gifts: 'Hediye',
   other: 'Diğer',
 };
 
@@ -26,6 +36,7 @@ export const accountKindLabels: Record<AccountKind, string> = {
   bank: 'Banka',
   savings: 'Birikim',
   investment: 'Yatırım hesabı',
+  card: 'Kredi kartı',
 };
 
 export const currencyLabels: Record<CurrencyCode, string> = {
@@ -34,7 +45,6 @@ export const currencyLabels: Record<CurrencyCode, string> = {
   GBP: 'Sterlin',
 };
 
-export const categories = Object.keys(categoryLabels) as TransactionCategory[];
 export const incomeSources = Object.keys(incomeSourceLabels) as IncomeSource[];
 export const accountKinds = Object.keys(accountKindLabels) as AccountKind[];
 export const currencies = Object.keys(currencyLabels) as CurrencyCode[];

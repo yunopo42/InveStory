@@ -17,6 +17,7 @@ import { LoadStatus } from '@/shared/ui/load-status';
 import { SceneScreen } from '@/shared/ui/scene-screen';
 import { ThemedText } from '@/shared/ui/themed-text';
 
+import { AccountCard } from './account-card';
 import { DataCard } from './data-card';
 import { VillageNameForm } from './village-name-form';
 
@@ -38,7 +39,20 @@ export function ProfileScreen() {
         </ThemedText>
       }
       note={`Kalen ${village.buildings.castle.level}. seviyede. Harcama binaların her dönem yenilenir, birikimin büyümeye devam eder.`}
-      stage={[{ picture: buildingPicture('castle', village), depth: 0.1, scale: 0.92 }]}>
+      stage={[{ picture: buildingPicture('castle', village), depth: 0.1, scale: 0.92 }]}
+      aside={
+        <>
+          <Appear order={3}>
+            <AccountCard />
+          </Appear>
+          <Appear order={4}>
+            <DataCard />
+          </Appear>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.version}>
+            {`InveStory ${Constants.expoConfig?.version ?? ''}`}
+          </ThemedText>
+        </>
+      }>
       <Appear order={0}>
         <View style={styles.buttons}>
           <ActionButton label="Adını değiştir" icon="edit" onPress={() => setNaming(true)} />
@@ -73,12 +87,6 @@ export function ProfileScreen() {
           <BuildingGrid village={village} />
         </Card>
       </Appear>
-      <Appear order={3}>
-        <DataCard />
-      </Appear>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.version}>
-        {`Dragon's Haven ${Constants.expoConfig?.version ?? ''}\nHesap açma ve cihazlar arası eşitleme henüz yok.`}
-      </ThemedText>
       {planning && <PlanSheet onClose={() => setPlanning(false)} />}
       {naming && <VillageNameForm onClose={() => setNaming(false)} />}
     </SceneScreen>

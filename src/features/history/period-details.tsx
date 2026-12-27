@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { spendingSummary, type PeriodReport } from '@/engine';
+import { isSpendingBuilding, spentIn, type PeriodReport } from '@/engine';
 import { buildingInfo } from '@/shared/finance/building-info';
 import { useFinance } from '@/shared/finance/finance-provider';
 import { buildingPicture } from '@/shared/finance/pictures';
@@ -70,9 +70,8 @@ export function PeriodVillage({ report }: { report: PeriodReport }) {
   if (!records) return null;
 
   const detail = (type: BuildingType) => {
-    if (!isSpending(type)) return undefined;
-    const { spentKurus } = spendingSummary(type, records.transactions, [], report.period, startDay);
-    return formatTl(spentKurus);
+    if (!isSpendingBuilding(type)) return undefined;
+    return formatTl(spentIn(type, records.transactions, report.period, startDay));
   };
 
   return (
@@ -83,13 +82,6 @@ export function PeriodVillage({ report }: { report: PeriodReport }) {
       <BuildingGrid village={report.village} detail={detail} />
     </Card>
   );
-}
-
-const OTHERS = ['castle', 'bank', 'treasury', 'investment', 'farm'] as const;
-type OtherType = (typeof OTHERS)[number];
-
-function isSpending(type: BuildingType): type is Exclude<BuildingType, OtherType> {
-  return !(OTHERS as readonly BuildingType[]).includes(type);
 }
 
 const styles = StyleSheet.create({

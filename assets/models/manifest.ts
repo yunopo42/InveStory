@@ -82,6 +82,84 @@ export const buildingModels: Record<BuildingType, Record<BuildingLevel, number>>
     4: require('./entertainment_lv4.glb'),
     5: require('./entertainment_lv5.glb'),
   },
+  health: {
+    1: require('./health_lv1.glb'),
+    2: require('./health_lv2.glb'),
+    3: require('./health_lv3.glb'),
+    4: require('./health_lv4.glb'),
+    5: require('./health_lv5.glb'),
+  },
+  clothing: {
+    1: require('./clothing_lv1.glb'),
+    2: require('./clothing_lv2.glb'),
+    3: require('./clothing_lv3.glb'),
+    4: require('./clothing_lv4.glb'),
+    5: require('./clothing_lv5.glb'),
+  },
+  fuel: {
+    1: require('./fuel_lv1.glb'),
+    2: require('./fuel_lv2.glb'),
+    3: require('./fuel_lv3.glb'),
+    4: require('./fuel_lv4.glb'),
+    5: require('./fuel_lv5.glb'),
+  },
+  repair: {
+    1: require('./repair_lv1.glb'),
+    2: require('./repair_lv2.glb'),
+    3: require('./repair_lv3.glb'),
+    4: require('./repair_lv4.glb'),
+    5: require('./repair_lv5.glb'),
+  },
+  insurance: {
+    1: require('./insurance_lv1.glb'),
+    2: require('./insurance_lv2.glb'),
+    3: require('./insurance_lv3.glb'),
+    4: require('./insurance_lv4.glb'),
+    5: require('./insurance_lv5.glb'),
+  },
+  tolls: {
+    1: require('./tolls_lv1.glb'),
+    2: require('./tolls_lv2.glb'),
+    3: require('./tolls_lv3.glb'),
+    4: require('./tolls_lv4.glb'),
+    5: require('./tolls_lv5.glb'),
+  },
+  child: {
+    1: require('./child_lv1.glb'),
+    2: require('./child_lv2.glb'),
+    3: require('./child_lv3.glb'),
+    4: require('./child_lv4.glb'),
+    5: require('./child_lv5.glb'),
+  },
+  school: {
+    1: require('./school_lv1.glb'),
+    2: require('./school_lv2.glb'),
+    3: require('./school_lv3.glb'),
+    4: require('./school_lv4.glb'),
+    5: require('./school_lv5.glb'),
+  },
+  support: {
+    1: require('./support_lv1.glb'),
+    2: require('./support_lv2.glb'),
+    3: require('./support_lv3.glb'),
+    4: require('./support_lv4.glb'),
+    5: require('./support_lv5.glb'),
+  },
+  gifts: {
+    1: require('./gifts_lv1.glb'),
+    2: require('./gifts_lv2.glb'),
+    3: require('./gifts_lv3.glb'),
+    4: require('./gifts_lv4.glb'),
+    5: require('./gifts_lv5.glb'),
+  },
+  // Posta Kulesi seviye almaz.
+  post: {
+    1: require('./post.glb'),
+    2: require('./post.glb'),
+    3: require('./post.glb'),
+    4: require('./post.glb'),
+    5: require('./post.glb'),
+  },
 };
 
 /** Bütçe konmamış harcama binası: küçük ama sağlam. Yıpranmayı bütçe ölçer. */
@@ -92,6 +170,16 @@ export const newBuildingModels: Partial<Record<BuildingType, number>> = {
   transport: require('./transport_new.glb'),
   education: require('./education_new.glb'),
   entertainment: require('./entertainment_new.glb'),
+  health: require('./health_new.glb'),
+  clothing: require('./clothing_new.glb'),
+  fuel: require('./fuel_new.glb'),
+  repair: require('./repair_new.glb'),
+  insurance: require('./insurance_new.glb'),
+  tolls: require('./tolls_new.glb'),
+  child: require('./child_new.glb'),
+  school: require('./school_new.glb'),
+  support: require('./support_new.glb'),
+  gifts: require('./gifts_new.glb'),
 };
 
 /** İnşaat aşamaları: %0, 25, 50, 75 ve 100. */

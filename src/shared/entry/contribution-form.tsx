@@ -1,11 +1,11 @@
 import { useState } from 'react';
 
-import { goalProgress, neededPerPeriod } from '@/engine';
+import { goalProgress, neededPerPeriod, paymentProgress } from '@/engine';
 import { useFinance } from '@/shared/finance/finance-provider';
-import { goalPicture } from '@/shared/finance/pictures';
+import { categoryPicture, goalPicture } from '@/shared/finance/pictures';
 import { newId } from '@/shared/format/id';
 import { formatTl } from '@/shared/format/money';
-import type { Goal } from '@/shared/types';
+import type { Goal, UpcomingPayment } from '@/shared/types';
 import { ChipPicker } from '@/shared/ui/chip-picker';
 import { AmountField } from '@/shared/ui/form-field';
 import { FormSheet } from '@/shared/ui/form-sheet';
@@ -14,8 +14,9 @@ import { ThemedText } from '@/shared/ui/themed-text';
 import { readContribution, type ContributionValues, type Errors } from './form-values';
 
 interface ContributionFormProps {
-  /** En az bir hedef olmalı. */
+  /** Hedef ve ödemelerden en az biri olmalı. */
   goals: readonly Goal[];
+  payments: readonly UpcomingPayment[];
   goalId?: string;
   onClose: () => void;
 }
@@ -25,19 +26,25 @@ const directionOptions = [
   { value: 'take', label: 'Geri al' },
 ] as const;
 
-export function ContributionForm({ goals, goalId, onClose }: ContributionFormProps) {
-  const { today, startDay, records, summary, save } = useFinance();
+export function ContributionForm({ goals, payments, goalId, onClose }: ContributionFormProps) {
+  const { today, startDay, records, summary, village, save } = useFinance();
   const [id] = useState(() => newId('con'));
   const [values, setValues] = useState<ContributionValues>({
     direction: 'add',
     amount: '',
-    goalId: goalId ?? goals[0].id,
+    goalId: goalId ?? (goals[0] ?? payments[0]).id,
   });
   const [errors, setErrors] = useState<Errors<ContributionValues>>({});
 
-  const goal = goals.find((item) => item.id === values.goalId) ?? goals[0];
-  const progress = goalProgress(goal, records?.contributions ?? []);
-  const perPeriodKurus = neededPerPeriod(goal, progress, today, startDay);
+  const contributions = records?.contributions ?? [];
+  const payment = payments.find((item) => item.id === values.goalId);
+  const goal: Goal = payment
+    ? { id: payment.id, title: payment.title, targetKurus: payment.amountKurus, dueDate: payment.dueDate }
+    : (goals.find((item) => item.id === values.goalId) ?? goals[0]);
+  const progress = goalProgress(goal, contributions);
+  const perPeriodKurus = payment
+    ? paymentProgress(payment, contributions, today, startDay).perPeriodKurus
+    : neededPerPeriod(goal, progress, today, startDay);
 
   const change = (next: Partial<ContributionValues>) => {
     setValues((current) => ({ ...current, ...next }));
@@ -57,16 +64,16 @@ export function ContributionForm({ goals, goalId, onClose }: ContributionFormPro
   return (
     <FormSheet
       title="Para ayır"
-      picture={goalPicture(goal, records?.contributions ?? [])}
+      picture={payment ? categoryPicture(payment.category, village) : goalPicture(goal, contributions)}
       onSubmit={submit}
       onClose={onClose}>
       <ThemedText type="small" themeColor="textSecondary">
         {`Ayırdığın para harcanmış sayılmaz, hesabında durur. Ayrılmamış paran: ${formatTl(summary?.freeKurus ?? 0)}.`}
       </ThemedText>
-      {goals.length > 1 && (
+      {goals.length + payments.length > 1 && (
         <ChipPicker
-          label="Hedef"
-          options={goals.map((item) => ({ value: item.id, label: item.title }))}
+          label="Ne için"
+          options={[...goals, ...payments].map((item) => ({ value: item.id, label: item.title }))}
           selected={goal.id}
           onSelect={(value) => change({ goalId: value })}
         />

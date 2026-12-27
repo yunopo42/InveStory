@@ -34,6 +34,11 @@ export class Walk {
     return { x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part };
   }
 
+  /** Bulunduğu yer ve önünde kalan köşeler. */
+  get ahead(): Point[] {
+    return [this.position, ...this.route.slice(this.leg + 1)];
+  }
+
   /** Yürüdüğü yön; modeller -y yönüne bakar. Hiç yürünmemişse `null`. */
   get heading(): number | null {
     return this.facing;

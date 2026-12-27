@@ -11,7 +11,7 @@ import {
 } from 'react';
 
 import { useFinance } from '@/shared/finance/finance-provider';
-import type { Transaction, TransactionCategory, Transfer } from '@/shared/types';
+import type { Kurus, Transaction, TransactionCategory, Transfer } from '@/shared/types';
 
 import { ContributionForm } from './contribution-form';
 import { QuickActions } from './quick-actions';
@@ -22,8 +22,13 @@ export type Entry =
   | { kind: 'income' | 'expense'; transaction?: Transaction; category?: TransactionCategory }
   /** Cümleyle anlatılan gelir ya da gider. */
   | { kind: 'sentence' }
+  /** Dökümü bilinmeyen kart harcaması, tek kayıt olarak. */
+  | { kind: 'card-gap'; accountId: string; amountKurus: Kurus }
   | { kind: 'transfer'; transfer?: Transfer }
+  /** Bir hedefe ya da yaklaşan ödemeye. */
   | { kind: 'saving'; goalId?: string }
+  /** Ekstre okutma, Posta Kulesi'nde. */
+  | { kind: 'statement' }
   | { kind: 'investment' };
 
 type OpenEntry = (entry: Entry) => void;
@@ -38,13 +43,15 @@ export function EntryProvider({ children }: { children: ReactNode }) {
   const [entry, setEntry] = useState<Entry | null>(null);
   const [actionsHidden, setActionsHidden] = useState(false);
   const goals = records?.goals ?? [];
-  const hasGoal = goals.length > 0;
+  const payments = records?.payments.filter(({ paidOn }) => paidOn === undefined) ?? [];
+  const hasGoal = goals.length + payments.length > 0;
   const canTransfer = (records?.accounts.length ?? 0) > 1;
 
   const open = useMemo<OpenEntry>(
     () => (next) => {
       // Yatırım formu Yatırımlar ekranına aittir. Hedef ve ikinci hesap yoksa önce onlar eklenir.
       if (next.kind === 'investment') router.navigate('/investments?add=1');
+      else if (next.kind === 'statement') router.navigate('/post');
       else if (next.kind === 'saving' && !hasGoal) router.navigate('/goals');
       else if (next.kind === 'transfer' && !canTransfer) router.navigate('/wallet');
       else setEntry(next);
@@ -68,9 +75,10 @@ export function EntryProvider({ children }: { children: ReactNode }) {
         />
       )}
       {entry?.kind === 'sentence' && <TransactionForm type="expense" bySentence onClose={close} />}
+      {entry?.kind === 'card-gap' && <TransactionForm type="expense" cardGap={entry} onClose={close} />}
       {entry?.kind === 'transfer' && <TransferForm transfer={entry.transfer} onClose={close} />}
       {entry?.kind === 'saving' && (
-        <ContributionForm goals={goals} goalId={entry.goalId} onClose={close} />
+        <ContributionForm goals={goals} payments={payments} goalId={entry.goalId} onClose={close} />
       )}
     </EntryContext>
   );
