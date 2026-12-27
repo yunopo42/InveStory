@@ -46,3 +46,12 @@ test('yalnızca verilen listeleri değiştirir', async () => {
   expect(await storage.budgets.list()).toEqual(budgets);
   expect(await storage.transactions.list()).toEqual([first]);
 });
+
+test('son kayıtlardan türeyen değişiklik, o sırada yazılan kaydı ezmez', async () => {
+  await Promise.all([
+    storage.transactions.save(first),
+    storage.replace(({ transactions }) => ({ transactions: [...transactions, second] })),
+  ]);
+
+  expect(await storage.transactions.list()).toEqual([first, second]);
+});

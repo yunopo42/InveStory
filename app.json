@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Dragon's Haven",
+    "name": "InveStory",
     "slug": "InveStory",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -16,7 +16,7 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "server",
+      "output": "static",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [

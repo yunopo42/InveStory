@@ -28,6 +28,39 @@ const snapshot: Snapshot = {
   targets: [
     { id: 'target-1', building: 'bank', targetKurus: 5000000, fromKurus: 1550000, since: '2026-12-01' },
   ],
+  payments: [
+    { id: 'pay-1', title: 'Kasko', category: 'insurance', amountKurus: 1200000, dueDate: '2027-05-10' },
+    { id: 'pay-2', title: 'MTV', category: 'insurance', amountKurus: 300000, dueDate: '2026-07-31', paidOn: '2026-07-30' },
+  ],
+  islands: [
+    { id: 'isl-1', island: 'car', openedOn: '2026-12-01' },
+    { id: 'isl-2', island: 'family', openedOn: '2026-01-01', closedOn: '2026-06-01' },
+  ],
+  drafts: [
+    {
+      id: 'draft-1',
+      statementId: 'st-1',
+      kind: 'expense',
+      amountKurus: 25000,
+      date: '2026-12-03',
+      title: 'Migros',
+      category: 'market',
+      accountId: 'acc-bank',
+      installment: { number: 2, count: 6 },
+      doubts: ['category'],
+      candidates: ['tx-2'],
+    },
+  ],
+  statements: [
+    { id: 'st-1', title: 'Aralık ekstresi', source: 'file', accountId: 'acc-bank', receivedOn: '2026-12-20', lineCount: 14, knownCount: 9, incomplete: true },
+  ],
+  merchantRules: [{ id: 'rule-migros', merchant: 'migros', category: 'market' }],
+  recurring: [
+    { id: 'rec-1', type: 'income', amountKurus: 4500000, category: 'other', incomeSource: 'salary', accountId: 'acc-bank', day: 31, lastMonth: '2026-11' },
+  ],
+  sales: [
+    { id: 'sale-1', investmentId: 'inv-9', name: 'Dolar', kind: 'currency', costKurus: 100000, proceedsKurus: 120000, currency: 'USD', currencyAmountCents: 3000, paidFromAccountId: 'acc-bank', purchasedAt: '2026-05-01', accountId: 'acc-bank', soldOn: '2026-12-01' },
+  ],
 };
 const content = writeBackup({
   createdAt,
@@ -79,9 +112,9 @@ test('döviz ve gram miktarı yedekten geri gelir, bu alanları olmayan eski yed
 
 test('başka dosyaları ve yeni sürümün yedeğini reddeder', () => {
   expect(readBackup('merhaba').error).toBe('Bu dosya bir yedek değil.');
-  expect(readBackup('null').error).toBe("Bu dosya Dragon's Haven yedeği değil.");
-  expect(readBackup('{"accounts":[]}').error).toBe("Bu dosya Dragon's Haven yedeği değil.");
-  expect(changed((data) => (data.version = 2)).error).toContain('daha yeni bir sürüm');
+  expect(readBackup('null').error).toBe('Bu dosya bir InveStory yedeği değil.');
+  expect(readBackup('{"accounts":[]}').error).toBe('Bu dosya bir InveStory yedeği değil.');
+  expect(changed((data) => (data.version = 99)).error).toContain('daha yeni bir sürüm');
 });
 
 test.each<[string, (data: Record<string, any>) => void]>([

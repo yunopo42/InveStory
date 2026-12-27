@@ -1,6 +1,6 @@
 # Yol haritası
 
-Ürün: **Dragon's Haven**. Repo, paket adı ve depolama anahtarları `InveStory` olarak kalır.
+Ürün: **InveStory**. Bir ara Dragon's Haven adıyla geliştirildi; o adla alınmış yedekler de açılır.
 
 Her adım çalışan bir uygulama bırakır. İşaretli maddeler kodda vardır ve tarayıcıda, telefon boyutunda denenmiştir. Android ve iOS cihazda henüz denenmedi.
 
@@ -22,31 +22,37 @@ Her adım çalışan bir uygulama bırakır. İşaretli maddeler kodda vardır v
 - [x] Her ekrandan hızlı işlem
 - [x] Döviz yatırımının değeri: miktar ve günlük kur (USD, EUR, GBP)
 - [x] Gram altının değeri: gram ve saatlik gram fiyatı
-- [ ] Tekrarlayan gelir ve gider
+- [x] Tekrarlayan gelir ve gider
 - [ ] Kullanıcının kendi kategorileri
 - [x] Kullanıcının seçtiği günde başlayan dönem
 - [x] Banka ve yatırım hedefi
+- [x] Kredi kartı hesabı, iade ve taksit
+- [x] Yılda bir gelen büyük ödemeler: yaklaşan ödeme
+- [ ] Taksitli alışverişi elle girme. Taksit bugün yalnızca ekstreden gelir
 - [x] Geçmiş dönemler sayfası
-- [ ] Yatırımda alış ve satış kaydı: adet, birim fiyat, masraf, gerçekleşen kâr
+- [x] Yatırım satışı: tamamı ya da bir kısmı, gerçekleşen kâr, geri alma
+- [ ] Yatırımda birim fiyat ve masraf
 - [ ] Birden fazla para birimi
 
 ## Aşama 3: 3D köy
 
 - [x] Gerçek zamanlı izometrik köy, sürükleme ve yakınlaştırma
-- [x] On bir bina, her birinin beş seviyesi
+- [x] Yirmi bir binanın beş seviyesi ve seviyesiz Posta Kulesi
 - [x] Bütçe harcandıkça yıpranan harcama binaları
 - [x] Binaya dokununca ayrıntı paneli
 - [x] Ejderha ve ruh hâlleri
 - [x] Gelir, gider, yatırım ve birikim olaylarının köyde canlanması
 - [x] Hedeflerin köyde inşaat olarak yükselmesi
-- [x] Bulutlu harita ve ileride açılacak beş ada
+- [x] Bulutlu harita, dört ada ve bulut altında bekleyen iki ada
+- [x] Adalar arası kayık, ada şeridi ve hızlı kaydırma
 - [x] Köy canlılığı: martılar, tekneler, değirmen, baca dumanı, bulut gölgeleri
 - [x] Seçilebilen beş hareketli karakter
+- [x] Ejderhanın arada köyün üstünde uçup yuvasına dönmesi
 - [ ] Bina ve ejderha kostümleri
 
-## Sıradaki büyük adım: adalar, karakter ve kolay kayıt
+## Adalar, karakter ve kolay kayıt
 
-Tasarımı ve gerekçeleri [oyun tasarımı](GAME_DESIGN.md) belgesindedir. Adımlar bu sırayla yapılır, her biri ayrı bir PR'dır ve tek başına çalışan bir uygulama bırakır. Sahipler öneridir.
+Tasarımı ve gerekçeleri [oyun tasarımı](GAME_DESIGN.md) belgesindedir. Sahipler öneridir. Ekstre ve mail, giriş beklenmeden yapıldı: okuma telefonda, yapay zekâ olmadan çalışır.
 
 | Adım | Sahibi | Önce bitmesi gereken |
 |---|---|---|
@@ -54,21 +60,21 @@ Tasarımı ve gerekçeleri [oyun tasarımı](GAME_DESIGN.md) belgesindedir. Adı
 | 2. Cümleyle kayıt | Ortak | Yok |
 | 3. Ejderha Adası ve ada geçişi | Yunus Emre | Yok |
 | 4. Yeni kategoriler ve Araba Adası | Sena, binalar Yunus Emre | 3 |
-| 5. Giriş ve veritabanı | Henüz kimse almadı | Yok |
-| 6. Posta Kulesi ve fiş | Ortak | 4, 5 |
-| 7. Ekstre | Sena, ekranı ortak | 6 |
-| 8. Mail | Ortak | 7 |
+| 5. Giriş ve veritabanı | Yunus Emre | Yok |
+| 6. Posta Kulesi ve fiş | Ortak | Kule için yok, fiş için 5 |
+| 7. Ekstre | Sena, ekranı ortak | 4 |
+| 8. Mail | Ortak | 7, Supabase ve Resend hesapları |
 | 9. Aile Adası | Ekip | 4 ve içeriğinin kararı |
 
-- [ ] **1. Karakter.** Beş karakterden seçim; Ev'de yaşar, gider girilince o binaya uğrar.
-- [ ] **2. Cümleyle kayıt.** "Dün markette 250 lira" yazınca ya da klavyenin mikrofonuyla söyleyince gider formu dolar. Yapay zekâ ve internet gerekmez.
-- [ ] **3. Ejderha Adası ve ada geçişi.** Banka, Mağara ve Hazine Karlı Zirve'ye taşınır. Ada şeridi ve hızlı kaydırma eklenir.
-- [ ] **4. Yeni kategoriler ve Araba Adası.** Ana Köy'e sağlık ve giyim, Fener Adası'na dört araba gideri. Kasko gibi büyük ödemeler için "yaklaşan ödeme".
-- [ ] **5. Giriş ve veritabanı.** Aşama 6'daki Supabase işi. Yapay zekâ anahtarı yalnızca sunucuda durabildiği için sonraki adımlar buna bağlıdır.
-- [ ] **6. Posta Kulesi ve fiş.** Onay bekleyen taslaklar, fiş fotoğrafından gider.
-- [ ] **7. Ekstre.** Dosyadan okuma, kayıtlarla karşılaştırma, eksikleri taslak yapma. Kredi kartı hesabı, taksit ve iade kuralları.
-- [ ] **8. Mail.** Banka ve alışveriş maillerinin kişisel adrese yönlendirilmesi.
-- [ ] **9. Aile Adası.**
+- [x] **1. Karakter.** Uygulama ilk açılışta karakteri sorar. Köyde yalnızca seçilen yaşar: Ev'in önünde durur, gider girilince o binaya uğrar.
+- [x] **2. Cümleyle kayıt.** "Dün markette 250 lira" yazınca ya da klavyenin mikrofonuyla söyleyince form dolar. Emin olunmayan alan işaretlenir. Yapay zekâ ve internet gerekmez.
+- [x] **3. Ejderha Adası ve ada geçişi.** Banka, Mağara ve Hazine Karlı Zirve'dedir. Ada şeridi ve hızlı kaydırma çalışır, ejderha yatırımdan sonra inine uçar.
+- [x] **4. Yeni kategoriler ve Araba Adası.** Ana Köy'de sağlık ve giyim, Fener Adası'nda dört araba gideri. Kasko gibi büyük ödemeler için "yaklaşan ödeme".
+- [x] **5. Giriş ve veritabanı.** [Mail ve şifreyle giriş, köyün hesapta saklanması](ACCOUNT_SETUP.md). Şifre sıfırlama henüz yok. Yapay zekâ anahtarı yalnızca sunucuda durabildiği için sonraki adımlar buna bağlıdır.
+- [ ] **6. Posta Kulesi ve fiş.** Kule çalışıyor: onay bekleyen taslaklar ve topluca onay. Fiş fotoğrafından gider yapılmadı.
+- [x] **7. Ekstre.** PDF, Excel, CSV ve yapıştırılan yazıdan okuma, kayıtlarla karşılaştırma, eksikleri taslak yapma. Kredi kartı hesabı, taksit ve iade kuralları. Gerçek banka ekstresiyle henüz denenmedi.
+- [x] **8. Mail.** Kişisel adrese yönlendirilen ekstre ve alışveriş mailleri uygulama açılınca kendiliğinden alınır. Gerçek hesaplar [kuruldu](MAIL_SETUP.md), ilk gerçek mail 26 Aralık 2026'da geldi.
+- [x] **9. Aile Adası.** Çocuk, okul, aileye destek ve hediye.
 
 Ekip dışından birinin verisi alınmadan önce KVKK için uzman görüşü alınır.
 
@@ -88,7 +94,9 @@ Ekip dışından birinin verisi alınmadan önce KVKK için uzman görüşü al�
 
 - [x] Yedek alma, geri yükleme ve bütün kayıtları silme
 - [x] Beklenmeyen hatada boş ekran yerine açıklama
-- [ ] Supabase ile giriş, veritabanı ve kullanıcı bazlı erişim kuralları
+- [x] Supabase ile giriş, veritabanı ve kullanıcı bazlı erişim kuralları
+- [x] Web yayını (Vercel), telefon tarayıcısına uygun
+- [ ] Şifre sıfırlama maili (alan adı ve SMTP gerekir)
 - [ ] Çevrimdışı kayıt ve eşitleme
 - [ ] Android denemesi
 - [ ] iOS denemesi

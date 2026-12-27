@@ -18,7 +18,8 @@ export type PeriodKey = string;
 /** ISO 8601 zaman damgası, örneğin `2026-12-23T09:00:00.000Z`. */
 export type Timestamp = string;
 
-export type AccountKind = 'cash' | 'bank' | 'savings' | 'investment';
+/** `card` kredi kartıdır: harcadıkça bakiyesi eksiye iner, borcu ödeyince sıfıra döner. */
+export type AccountKind = 'cash' | 'bank' | 'savings' | 'investment' | 'card';
 
 export interface Account {
   id: string;
@@ -26,9 +27,20 @@ export interface Account {
   kind: AccountKind;
   /** Kullanıcı hesabı eklerken içinde olan para. Eksi olabilir (kredi kartı borcu gibi). */
   openingBalanceKurus: Kurus;
+  /**
+   * Açılış parasının sayıldığı gün. Daha eski kayıtlar o tutarın içindedir, bakiyeyi yeniden değiştirmez.
+   * Yoksa hesabın bütün kayıtları sayılır.
+   */
+  openingDate?: DateString;
 }
 
-/** `other` hiçbir binaya bağlı değildir. */
+/** Yalnızca Araba Adası açıkken seçilebilen kategoriler. */
+export type CarCategory = 'fuel' | 'repair' | 'insurance' | 'tolls';
+
+/** Yalnızca Aile Adası açıkken seçilebilen kategoriler. */
+export type FamilyCategory = 'child' | 'school' | 'support' | 'gifts';
+
+/** `other` hiçbir binaya bağlı değildir. Kategorinin adası `@/engine` içindeki `islandOf` ile bulunur. */
 export type TransactionCategory =
   | 'market'
   | 'restaurant'
@@ -36,6 +48,10 @@ export type TransactionCategory =
   | 'transport'
   | 'education'
   | 'entertainment'
+  | 'health'
+  | 'clothing'
+  | CarCategory
+  | FamilyCategory
   | 'other';
 
 export type IncomeSource =
@@ -47,10 +63,22 @@ export type IncomeSource =
   | 'investment'
   | 'other';
 
+/** Taksitli alışverişin hangi taksidi olduğu: 6 taksidin 3.'sü. */
+export interface Installment {
+  number: number;
+  count: number;
+}
+
 export interface Transaction {
   id: string;
-  /** Tutar her zaman pozitiftir, yönü bu alan belirler. */
+  /** Tutar her zaman pozitiftir, yönü bu alan ve `refund` belirler. */
   type: 'income' | 'expense';
+  /**
+   * Yalnızca giderde. Para geri gelmiştir: kategorinin harcamasını azaltır, gelir sayılmaz.
+   */
+  refund?: true;
+  /** Yalnızca giderde. Tutar alışverişin tamamı değil, yalnızca bu taksittir. */
+  installment?: Installment;
   amountKurus: Kurus;
   /** Giderin kategorisi. Gelirde her zaman `other`. */
   category: TransactionCategory;
@@ -59,10 +87,31 @@ export interface Transaction {
   /** Yoksa varsayılan hesap. */
   accountId?: string;
   note?: string;
+  /** Her ay tekrarlayan kaydın bu ayki hâli. */
+  recurringId?: string;
+  /** Kartın dökümü bilinmeyen harcamasının yerine durur; ekstreden satırlar geldikçe küçülür. */
+  placeholder?: true;
   date: DateString;
 }
 
-/** Kullanıcının kendi hesapları arasındaki para hareketi. Gelir ya da gider değildir. */
+/** Her ay aynı gün kendiliğinden eklenen gelir ya da gider: maaş, kira, abonelik. */
+export interface Recurring {
+  id: string;
+  type: Transaction['type'];
+  amountKurus: Kurus;
+  category: TransactionCategory;
+  /** Yalnızca gelirde. */
+  incomeSource?: IncomeSource;
+  /** Yoksa varsayılan hesap. */
+  accountId?: string;
+  note?: string;
+  /** Ayın günü, 1-31. Kısa ayda ayın son günüdür. */
+  day: number;
+  /** Eklenen son ay (`YYYY-MM`). Sonraki aylar günü gelince eklenir. */
+  lastMonth: PeriodKey;
+}
+
+/** Kullanıcının kendi hesapları arasındaki para hareketi, kart borcunu ödemek de budur. Gelir ya da gider değildir. */
 export interface Transfer {
   id: string;
   fromAccountId: string;
@@ -156,6 +205,28 @@ export interface Investment {
   purchasedAt: DateString;
 }
 
+/** Satılmış yatırım ya da onun satılan parçası. Kalan parça `Investment` olarak durur. */
+export interface InvestmentSale {
+  id: string;
+  /** Satış geri alınırsa parçanın döneceği yatırım. Tamamı satıldıysa artık yoktur. */
+  investmentId: string;
+  name: string;
+  kind: InvestmentKind;
+  /** Satılan parçaya alışta ödenen tutar. */
+  costKurus: Kurus;
+  /** Satıştan ele geçen para. Aradaki fark gelir ya da gider sayılmaz. */
+  proceedsKurus: Kurus;
+  currency?: CurrencyCode;
+  currencyAmountCents?: number;
+  goldCentigrams?: number;
+  /** Alışın ödendiği hesap. Yoksa varlık uygulamadan önce alınmıştır. */
+  paidFromAccountId?: string;
+  purchasedAt: DateString;
+  /** Paranın girdiği hesap. */
+  accountId: string;
+  soldOn: DateString;
+}
+
 /** Hedefin köyde hangi yapı olarak yükseldiği. */
 export type GoalStructure = 'ship' | 'tower' | 'statue';
 
@@ -169,13 +240,98 @@ export interface Goal {
   structure?: GoalStructure;
 }
 
-/** Hedefe ayrılan para. Harcama değildir, para hesapta kalır. */
+/** Hedefe ya da yaklaşan ödemeye ayrılan para. Harcama değildir, para hesapta kalır. */
 export interface Contribution {
   id: string;
+  /** Hedefin ya da yaklaşan ödemenin kimliği. */
   goalId: string;
   /** Hedeften geri alınan para eksidir. */
   amountKurus: Kurus;
   date: DateString;
+}
+
+/**
+ * Yılda bir iki kez gelen, bilinen ödeme (kasko, vergi). Her dönem bir parçası ayrılır; ayrılan para
+ * `Contribution` kayıtlarındadır. Ödenince ayrılan tutar o dönemin bütçesine eklenir.
+ */
+export interface UpcomingPayment {
+  id: string;
+  title: string;
+  category: TransactionCategory;
+  amountKurus: Kurus;
+  dueDate: DateString;
+  /** Ödendiği gün. Yoksa bekliyordur. */
+  paidOn?: DateString;
+}
+
+/** Hayattaki bir değişiklikle açılıp kapanan adalar. */
+export type OptionalIslandId = 'car' | 'family';
+
+/** `home` Ana Köy, `dragon` Ejderha Adası. İkisi her zaman açıktır. */
+export type IslandId = 'home' | 'dragon' | OptionalIslandId;
+
+/** Bir adanın açık kaldığı süre. Kapanıp yeniden açılan adanın birden çok kaydı olur. */
+export interface IslandPeriod {
+  id: string;
+  island: OptionalIslandId;
+  openedOn: DateString;
+  /** Ada bu günden başlayarak kapalıdır. Yoksa açıktır. */
+  closedOn?: DateString;
+}
+
+/** Ekstrenin ya da mailin bir satırının ne olduğu. `card-payment` ve `cash` hesaplar arası transferdir. */
+export type DraftKind = 'expense' | 'refund' | 'income' | 'card-payment' | 'cash';
+
+/** Taslakta kullanıcının bakması gereken alanlar. */
+export type DraftDoubt = 'kind' | 'category' | 'date' | 'amount';
+
+/** Onay bekleyen satır. Para değildir: onaylanana kadar bakiyeyi, bütçeyi ve köyü değiştirmez. */
+export interface Draft {
+  id: string;
+  /** Geldiği `Statement`. */
+  statementId: string;
+  kind: DraftKind;
+  amountKurus: Kurus;
+  date: DateString;
+  /** Okunur hâle getirilmiş işyeri adı ya da açıklama. */
+  title: string;
+  /** Giderin ve iadenin kategorisi, diğerlerinde `other`. */
+  category: TransactionCategory;
+  /** Paranın girdiği ya da çıktığı hesap. */
+  accountId: string;
+  installment?: Installment;
+  doubts: DraftDoubt[];
+  /** Aynı harcama olabilecek mevcut kayıtlar. Boş değilse önce kullanıcıya sorulur. */
+  candidates: string[];
+}
+
+export type StatementSource = 'file' | 'text' | 'mail';
+
+/** Okunmuş ekstre. Aslı saklanmaz, yalnızca ne okunduğu kalır. */
+export interface Statement {
+  /** İçeriğinden üretilir: aynı ekstre ikinci kez gelirse tanınır. */
+  id: string;
+  title: string;
+  source: StatementSource;
+  accountId: string;
+  receivedOn: DateString;
+  /** Okunan satır sayısı ve bunlardan zaten kayıtlı olanlar. */
+  lineCount: number;
+  knownCount: number;
+  /** Satırların toplamı ekstrede yazanı tutmadı. */
+  incomplete?: true;
+  /** Mailden kendiliğinden geldi: eşleşen giderlerin hesabı henüz sorulmadı. */
+  matchedIds?: string[];
+  /** Kart hesabı henüz yoktu; ilk onayda bu borçla açılır. */
+  cardDebtKurus?: Kurus;
+}
+
+/** Kullanıcının onayladığı işyerinin kategorisi. Aynı işyeri bir daha sorulmaz. */
+export interface MerchantRule {
+  id: string;
+  /** Küçük harfli, Türkçe harfsiz ad. */
+  merchant: string;
+  category: TransactionCategory;
 }
 
 /** Her harcama kategorisinin aynı adlı bir binası vardır. */
@@ -187,6 +343,8 @@ export type BuildingType =
   | 'treasury'
   | 'investment'
   | 'farm'
+  /** Posta Kulesi: onay bekleyen taslaklar. Seviyesi yoktur. */
+  | 'post'
   | SpendingBuildingType;
 
 export type BuildingLevel = 1 | 2 | 3 | 4 | 5;
@@ -211,6 +369,13 @@ export interface BuildingState {
 /** Seçilebilen karakterler. Resimleri `assets/images/avatars` altındadır. */
 export type AvatarId = 'skater' | 'maker' | 'rambler' | 'fan' | 'city';
 
+/** Ekstre maillerinin geldiği kişisel adres. */
+export interface Mailbox {
+  address: string;
+  /** Mailleri yalnızca bu anahtar açar. Yedek dosyasına yazılmaz, kimseye gösterilmez. */
+  token: string;
+}
+
 /** Kayıt olmayan seçimler. */
 export interface Preferences {
   /** Boşsa "Köyüm" görünür. */
@@ -225,6 +390,10 @@ export interface Preferences {
   seenPeriodStart: DateString | null;
   /** Seçilmemişse `null`. */
   avatar: AvatarId | null;
+  /** Araba Adası bir kez önerildi. Öneri tekrarlanmaz, kullanıcı adayı haritadan açabilir. */
+  carIslandHinted: boolean;
+  /** Mailden otomatik alma kapalıysa `null`. */
+  mailbox: Mailbox | null;
 }
 
 export type DragonMood = 'happy' | 'calm' | 'excited' | 'concerned' | 'tired' | 'celebrating';
@@ -238,7 +407,9 @@ export interface DragonState {
 }
 
 export interface VillageState {
-  /** Her bina tam bir kez bulunur. */
+  /** Açık adalar: Ana Köy, Ejderha Adası, sonra açılış sırasıyla diğerleri. */
+  islands: IslandId[];
+  /** Her bina tam bir kez bulunur. Kapalı adanın binaları da vardır ama hiçbir hesaba katılmaz. */
   buildings: Record<BuildingType, BuildingState>;
   dragon: DragonState;
 }

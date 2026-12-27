@@ -1,4 +1,4 @@
-import { isInPeriod } from '@/engine';
+import { expenseOf, isInPeriod } from '@/engine';
 import type {
   DateString,
   Kurus,
@@ -62,13 +62,14 @@ export function spendingByCategory(
   startDay: number
 ): CategorySpending[] {
   const totals = new Map<TransactionCategory, Kurus>();
-  let all = 0;
-  for (const { type, category, amountKurus, date } of transactions) {
-    if (type !== 'expense' || !isInPeriod(date, period, startDay)) continue;
-    totals.set(category, (totals.get(category) ?? 0) + amountKurus);
-    all += amountKurus;
+  for (const item of transactions) {
+    if (item.type !== 'expense' || !isInPeriod(item.date, period, startDay)) continue;
+    totals.set(item.category, (totals.get(item.category) ?? 0) + expenseOf(item));
   }
-  return [...totals]
+  // İadesi harcamasından fazla olan kategori listede görünmez.
+  const spent = [...totals].filter(([, amount]) => amount > 0);
+  const all = spent.reduce((sum, [, amount]) => sum + amount, 0);
+  return spent
     .map(([category, spentKurus]) => ({
       category,
       spentKurus,

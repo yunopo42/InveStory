@@ -13,15 +13,22 @@ import { ThemedView } from './themed-view';
 interface FieldProps {
   label: string;
   error?: string;
+  /** Kaydetmeyi engellemeyen uyarı: "kontrol et". */
+  warning?: string;
   hint?: string;
 }
 
 /** Etiket, alan ve altındaki hata ya da ipucu. */
-export function Field({ label, error, hint, children }: FieldProps & { children: ReactNode }) {
+export function Field({ label, error, warning, hint, children }: FieldProps & { children: ReactNode }) {
   return (
     <View style={styles.field}>
       <ThemedText type="smallBold">{label}</ThemedText>
       {children}
+      {warning && !error && (
+        <ThemedText type="small" themeColor="warning" accessibilityLiveRegion="polite">
+          {`⚠ ${warning}`}
+        </ThemedText>
+      )}
       {(error ?? hint) && (
         <ThemedText
           type="small"
@@ -39,7 +46,7 @@ interface TextFieldProps extends FieldProps, TextInputProps {
   suffix?: string;
 }
 
-export function TextField({ label, error, hint, suffix, style, ...inputProps }: TextFieldProps) {
+export function TextField({ label, error, warning, hint, suffix, style, ...inputProps }: TextFieldProps) {
   const theme = useTheme();
 
   const input = (
@@ -51,9 +58,10 @@ export function TextField({ label, error, hint, suffix, style, ...inputProps }: 
         {
           color: theme.text,
           backgroundColor: theme.backgroundElement,
-          borderColor: error ? theme.danger : theme.border,
+          borderColor: error ? theme.danger : warning ? theme.warning : theme.border,
         },
         suffix !== undefined && styles.withSuffix,
+        inputProps.multiline && styles.multiline,
         style,
       ]}
       {...inputProps}
@@ -61,7 +69,7 @@ export function TextField({ label, error, hint, suffix, style, ...inputProps }: 
   );
 
   return (
-    <Field label={label} error={error} hint={hint}>
+    <Field label={label} error={error} warning={warning} hint={hint}>
       {suffix === undefined ? (
         input
       ) : (
@@ -139,6 +147,10 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     fontFamily: BodyFont,
     fontSize: 16,
+  },
+  multiline: {
+    paddingVertical: 14,
+    textAlignVertical: 'top',
   },
   withSuffix: {
     paddingRight: Spacing.five + Spacing.three,

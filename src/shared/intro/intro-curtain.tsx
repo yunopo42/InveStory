@@ -23,7 +23,7 @@ import { ThemedText } from '@/shared/ui/themed-text';
 const OPEN_MS = 1500;
 /** Bulutlar telefon genişliğine göre dizildi; geniş ekranda bu orana göre büyür. */
 const PHONE_WIDTH = 460;
-const TITLE = "Dragon's Haven";
+const TITLE = 'InveStory';
 
 const BACK_CLOUDS: readonly CloudSpot[] = [
   { shape: 1, size: 300, left: '16%', top: '14%', opacity: 0.75 },

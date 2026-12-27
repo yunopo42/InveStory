@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { dragonFace } from '@/assets/images/places/manifest';
 import { addPeriods, daysBetween, periodStart } from '@/engine';
+import { AvatarButton } from '@/shared/avatar/avatar-button';
 import { useFinance } from '@/shared/finance/finance-provider';
 import { formatPeriod } from '@/shared/format/date';
 import { Spacing } from '@/shared/theme/theme';
@@ -54,6 +55,8 @@ export function VillageHeader({
           </ThemedText>
           <CountUp type="heading" kurus={freeKurus} style={styles.amount} />
         </View>
+        {/* Haritada düğme kartın altında durur; listede orası satırları kapatır. */}
+        {list && <AvatarButton />}
         {onToggle && (
           <Pressable
             accessibilityRole="button"

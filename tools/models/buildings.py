@@ -23,27 +23,36 @@ BROWN = ('#8A5A3C', '#7A4E33', '#996848')
 GREEN = ('#5E8C4A', '#527C40', '#6B9B55')
 
 
+# Ejderhanın durduğu terasın yüksekliği, seviyelere göre. Aynı sayılar places.ts içinde de vardır.
+TERRACE = (0.95, 1.15, 1.4, 1.65, 1.85)
+
+
 def castle(level):
-    """Kale: genel durum."""
+    """Kale: genel durum. Ana kulenin tepesi ejderhanın terasıdır."""
     z = yard(3.5, 3.5, '#CFC6B4', '#AFA592')
     paving(3.0, 3.0, z, '#BDB3A0', 40)
     # Ana kule
-    kh = [0.75, 0.95, 1.15, 1.4, 1.6][level - 1]
-    kx, ky = -0.35, 0.35
+    top = TERRACE[level - 1]
+    kh = top - z - 0.07
+    kx, ky = -0.4, 0.4
+    # Yanındaki büyük salon
+    hall = 0.34 + 0.09 * level
+    stone_block(kx + 1.0, ky + 0.12, z, 0.85, 0.95, hall, 12, STONE, 7)
+    roof(kx + 1.0, ky + 0.12, z + hall, 0.88, 0.98, 0.5, TEAL, 'x', 0.1)
+    door('r', kx + 1.425, ky + 0.12, z, 0.26, 0.36, WOOD)
     stone_block(kx, ky, z, 1.35, 1.35, kh, 3, STONE, 9)
-    top = z + kh
-    if level < 3:
-        roof(kx, ky, top, 1.35, 1.35, 0.7, TEAL, 'x')
-    else:
-        box(kx, ky, top, 1.5, 1.5, 0.07, mat(STONE_D), 0.012)
-        battlement(kx, ky, top + 0.07, 1.42, 1.42)
-        moved(lambda: (stone_block(0, 0, 0, 0.8, 0.8, 0.42 + 0.1 * (level - 3), 6), roof(0, 0, 0.42 + 0.1 * (level - 3), 0.8, 0.8, 0.62, TEAL, 'x')), kx, ky, top + 0.05)
+    box(kx, ky, z + kh, 1.52, 1.52, 0.07, mat(STONE_D), 0.012)
+    battlement(kx, ky, top, 1.46, 1.46)
+    # Ejderhanın minderi
+    cyl(kx, ky, top, 0.5, 0.035, mat('#25857A'), 0.47, 20)
+    torus(kx, ky, top + 0.03, 0.48, 0.03, mat(GOLD, 0.4, 0.3))
     door('l', kx, ky - 0.675, z, 0.36, 0.52, WOOD)
-    door('r', kx + 0.675, ky, z, 0.3, 0.44, WOOD)
     for u in (-0.42, 0.42):
         window('l', 0.675, u, z + kh * 0.55, 0.15, 0.24, (kx, ky))
-        window('r', 0.675, u, z + kh * 0.55, 0.15, 0.24, (kx, ky))
         banner('l', kx + u, ky - 0.68, z + kh * 0.5, 0.15, 0.2, '#25857A')
+    if level >= 3:
+        window('r', 0.675, -0.42, z + kh * 0.62, 0.15, 0.24, (kx, ky))
+        window('r', 0.675, 0.12, z + kh * 0.72, 0.15, 0.24, (kx, ky))
     lantern(-0.75, -0.95, z)
     lantern(0.75, -0.55, z)
     if level >= 2:
@@ -68,8 +77,8 @@ def castle(level):
         for x, y, s in ((-1.5, -1.5, 1), (1.5, -1.5, 2), (1.5, 1.5, 3)):
             round_tower(x, y, z, 0.29, th, TEAL if level < 5 else (GOLD, '#E0A424'), 0.62, seed=s)
     if level >= 4:
-        round_tower(kx - 0.72, ky + 0.7, z, 0.32, kh + 0.85, TEAL, 0.75, seed=9)
-        round_tower(kx + 0.72, ky + 0.72, z, 0.26, kh + 0.55, TEAL, 0.65, seed=10)
+        round_tower(kx - 0.78, ky + 0.2, z, 0.3, kh + 0.25, TEAL, 0.7, seed=9)
+        round_tower(kx + 0.2, ky + 0.82, z, 0.28, kh + 0.35, TEAL, 0.66, seed=10)
         for x, y in ((-1.0, -1.6), (0.7, -1.6)):
             banner('l', x, y, z + 0.52, 0.2, 0.24, '#25857A')
     if level >= 5:
@@ -77,7 +86,7 @@ def castle(level):
         cyl(0.75, -0.75, z, 0.3, 0.12, mat(STONE_L), 0.26, 16)
         moved(lambda: dragon.awake(0.2, 0.9, 1.0, gold=True), 0.75, -0.75, z + 0.12, 45, 0.62)
         flag = mat(GOLD, 0.35, 0.3)
-        for x, y, h in ((kx - 0.72, ky + 0.7, kh + 1.75),):
+        for x, y, h in ((kx + 0.2, ky + 0.82, kh + 1.15),):
             cyl(x, y, z + h, 0.02, 0.4, mat(WOOD_D), sides=6)
             mesh([(x, y, z + h + 0.4), (x + 0.28, y + 0.28, z + h + 0.3), (x, y, z + h + 0.18)], [(0, 1, 2), (2, 1, 0)], flag)
 

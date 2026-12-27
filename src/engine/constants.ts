@@ -1,5 +1,10 @@
+import type { TransactionCategory } from '@/shared/types';
+
 /** Harcama bütçenin bu yüzdesine gelince bina "sınıra yakın" görünür. */
 export const NEAR_LIMIT_PERCENT = 80;
+
+/** Kira, sigorta ve kreş ücreti gibi tek seferde ödenenler. Binaları bütçe içinde yıpranmaz. */
+export const LUMP_SUM_CATEGORIES: readonly TransactionCategory[] = ['housing', 'insurance', 'school'];
 
 /**
  * Harcama binası her dönem 5. seviyede başlar. Harcama bütçenin bu yüzdelerine ulaştıkça birer seviye

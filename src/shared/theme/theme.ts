@@ -1,5 +1,5 @@
 /**
- * Dragon's Haven renkleri köyden gelir: gökyüzü ve bulut zemin, ejderha yeşili ana renk, altın eylem.
+ * InveStory renkleri köyden gelir: gökyüzü ve bulut zemin, ejderha yeşili ana renk, altın eylem.
  * Ekranlarda sabit renk yazma, `useTheme()` ya da `themeColor` kullan. Yalnızca 3D sahnenin renkleri ayrıdır.
  */
 
@@ -78,3 +78,5 @@ export const Radius = { small: 12, medium: 18, large: 26 } as const;
 /** Sekme çubuğunun kapladığı yer. */
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 88;
 export const MaxContentWidth = 640;
+/** İki sütunlu sayfanın en geniş hâli. */
+export const MaxColumnsWidth = 1120;

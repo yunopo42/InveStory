@@ -4,9 +4,10 @@
 
 ```
 src/app          rotalar, mantık içermez
-src/features     ekranlar: village, wallet, investments, goals, history, auth
+src/features     ekranlar: village, wallet, investments, goals, history, auth, post
 src/shared       tipler, depolama, veri sağlayıcı, işlem formları, kurulum, tema, ortak bileşenler
 src/engine       para ve köy kuralları, saf TypeScript
+supabase         mail alan fonksiyon ve tabloları
 ```
 
 - `engine` yalnızca `shared/types` dosyasını bilir. React, depolama ve 3D bilmez.
@@ -24,11 +25,25 @@ Form → FinanceProvider → storage → engine → VillageState → 3D sahne
 2. Sağlayıcı kaydı depolamaya yazar, listeleri yeniler ve `calculateVillage` çalıştırır.
 3. Aynı anda köy olayı kuyruğuna bir olay düşer. Köy ekranda değilse olay bekler, açılınca oynar.
 
+## Ekstre ve mail
+
+```
+Dosya ya da yapıştırılan yazı ─┐
+                               ├→ okuma (telefonda) → engine/matching → taslak → onay → kayıt
+Mail → Resend → Supabase ──────┘
+```
+
+- Okuma `src/features/post/reading` içindedir. PDF ve Excel dahil her şey telefonda, yapay zekâ olmadan okunur; dosyanın aslı saklanmaz.
+- Taslak (`Draft`) para değildir. Yalnızca onaylanınca `replace` ile kayda dönüşür; bütün listeler tek seferde yazılır. Listeler mevcut kayıtlardan hesaplanıyorsa `replace((kayıtlar) => ...)` biçimi kullanılır; yoksa aynı anda gelen mail ile onay birbirinin yazdığını siler.
+- Ekstrenin kimliği içeriğinden üretilir, aynı ekstre ikinci kez gelirse tanınır.
+- Mail fonksiyonu mailin içeriğini saklamaz, yalnızca Resend'deki numarasını sıraya yazar. Uygulama taslakları telefona yazmadan maili sıradan silmez, bu yüzden bağlantı kopunca kayıt kaybolmaz.
+- Kurulum, güvenlik ve sınırlar [MAIL_SETUP.md](MAIL_SETUP.md) dosyasındadır.
+
 ## Dönem
 
 Kayıtlar tarih taşır, dönem taşımaz. Dönem, seviye ve geçmiş raporları her seferinde kayıtlardan hesaplanır; hiçbiri saklanmaz. Dönemin başlangıç günü değişince ya da eski bir kayıt düzeltilince geçmiş de kendiliğinden düzelir.
 
-Saklanan üç şey vardır: başlangıç günü (tercih), bütçeler ve banka ile yatırım hedefleri (`targets`).
+Saklanan dört şey vardır: başlangıç günü (tercih), bütçeler, banka ile yatırım hedefleri (`targets`) ve adaların açık kaldığı günler (`islands`).
 
 ## Para kuralları
 
@@ -36,7 +51,8 @@ Saklanan üç şey vardır: başlangıç günü (tercih), bütçeler ve banka il
 - Transfer gelir ya da gider değildir, toplam parayı değiştirmez.
 - Yatırım alımı gider değildir. Bir hesaptan ödendiyse o hesaptan düşülür; hesap seçilmediyse (eskiden alınmış varlık) nakdi etkilemez.
 - Yatırımın değer değişimi para girişi değildir, yalnızca net varlığı değiştirir.
-- Hedefe ayrılan para harcanmış sayılmaz, hesapta durur ama "ayrılmış" görünür.
+- Hedefe ya da yaklaşan ödemeye ayrılan para harcanmış sayılmaz, hesapta durur ama "ayrılmış" görünür.
+- İade gelir değildir, kategorinin harcamasını azaltır. Kart borcunu ödemek transferdir.
 
 Kuralların ve bina seviyelerinin tamamı `src/engine/README.md` dosyasındadır.
 
@@ -50,17 +66,17 @@ Kuralların ve bina seviyelerinin tamamı `src/engine/README.md` dosyasındadır
 | Kamera | Ortografik izometrik. Sürükleme, yakınlaştırma ve binaya odaklanma |
 | Hareket | Para hareketleri olayla başlar. Köylüler ve ejderhanın küçük hareketleri yalnızca köy ekrandayken çalışır, hareket azaltılmışsa kapanır |
 | Dokunma | Önce isim etiketine, sonra modelin gerçek yüzeyine bakılır |
-| Harita | Köyün çevresindeki kapalı adalar bulutla örtülüdür. Üç bulut modeli çoğaltılarak çizilir |
+| Harita | Kapalı adalar bulutla örtülüdür ve binaları belleğe alınmaz. Üç bulut modeli çoğaltılarak çizilir |
 | Diğer ekranlar | 3D sahne açmaz, modellerin önceden çekilmiş resimlerini kullanır. Telefonda aynı anda tek 3D sahne çalışır |
 
 WebGL yoksa köy, aynı bilgileri veren bir bina listesi olarak görünür.
 
 ## Depolama
 
-Bugün AsyncStorage, `investory:<liste adı>` anahtarlarıyla. Ekranlar bunu bilmez. Supabase eklenince:
+Kayıtlar önce cihaza yazılır: AsyncStorage, `investory:<liste adı>` anahtarlarıyla. Ekranlar bunu bilmez. Kullanıcı hesap açtıysa `src/shared/account` köyün tamamını tek belge olarak Supabase'deki `villages` satırına gönderir ve öteki cihazların değişikliğiyle kayıt kayıt birleştirir. Ayrıntısı [ayrı belgededir](ACCOUNT_SETUP.md).
 
-- Her tabloda `user_id` ve satır düzeyinde erişim kuralı olur, kullanıcı yalnızca kendi kaydını okur.
-- Tutarlar `bigint` kuruş olarak saklanır.
+- Satır düzeyinde erişim kuralı vardır, kullanıcı yalnızca kendi köyünü okur ve yazar.
+- Belge yedekle aynı biçimdedir ve aynı denetimden geçer. Daha yeni bir sürümün yazdığı köyün üstüne yazılmaz.
 - Şema değişikliği yalnızca `supabase/migrations` ile yapılır.
 
 ## Açılış

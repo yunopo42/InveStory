@@ -14,6 +14,8 @@ import { ThemedText } from '@/shared/ui/themed-text';
 
 import { InvestmentForm } from './investment-form';
 import { InvestmentList } from './investment-list';
+import { SaleForm } from './sale-form';
+import { SaleList } from './sale-list';
 import { treasureTotals } from './treasure';
 import { treasureStage } from './treasure-stage';
 import { TreasureSummary } from './treasure-summary';
@@ -24,10 +26,11 @@ export function InvestmentsScreen() {
   const { add } = useLocalSearchParams<{ add?: string }>();
   /** Açık form: bir yatırım düzenlenir, `'new'` yeni yatırım ekler. */
   const [editing, setEditing] = useState<Investment | 'new' | null>(null);
+  const [selling, setSelling] = useState<Investment | null>(null);
 
   if (!records) return <LoadStatus />;
 
-  const { investments } = records;
+  const { investments, sales } = records;
   const open = editing ?? (add ? 'new' : null);
 
   const close = () => {
@@ -48,7 +51,23 @@ export function InvestmentsScreen() {
           ? 'Yatırımlarının bugünkü değeri.'
           : 'Hazine henüz boş, ejderhan yumurtasında uyuyor.'
       }
-      stage={treasureStage(investments)}>
+      stage={treasureStage(investments)}
+      aside={
+        investments.length + sales.length > 0 && (
+          <>
+            {investments.length > 0 && (
+              <Appear order={3}>
+                <InvestmentList investments={investments} onSelect={setEditing} />
+              </Appear>
+            )}
+            {sales.length > 0 && (
+              <Appear order={4}>
+                <SaleList sales={sales} />
+              </Appear>
+            )}
+          </>
+        )
+      }>
       {investments.length === 0 ? (
         <>
           <Appear order={0}>
@@ -76,12 +95,19 @@ export function InvestmentsScreen() {
           <Appear order={2}>
             <TargetCard building="investment" />
           </Appear>
-          <Appear order={3}>
-            <InvestmentList investments={investments} onSelect={setEditing} />
-          </Appear>
         </>
       )}
-      {open && <InvestmentForm investment={open === 'new' ? null : open} onClose={close} />}
+      {open && (
+        <InvestmentForm
+          investment={open === 'new' ? null : open}
+          onSell={() => {
+            if (open !== 'new') setSelling(open);
+            close();
+          }}
+          onClose={close}
+        />
+      )}
+      {selling && <SaleForm investment={selling} onClose={() => setSelling(null)} />}
     </SceneScreen>
   );
 }

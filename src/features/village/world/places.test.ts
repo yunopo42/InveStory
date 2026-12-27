@@ -1,6 +1,6 @@
 import type { Contribution, Goal, GoalStructure } from '@/shared/types';
 
-import { project, startView } from './camera';
+import { focusOn, project, startView } from './camera';
 import { buildingPlaces, placeGoals, placesUnder, tagPoint, tagUnder } from './places';
 
 const phone = { width: 390, height: 700 };
@@ -20,10 +20,9 @@ const contribution = (goalId: string, amountKurus: number): Contribution => ({
 });
 
 test('dokunulan noktadaki yerler önden arkaya sıralanır', () => {
-  const view = startView(phone);
-
-  expect(buildingPlaces).toHaveLength(11);
+  expect(buildingPlaces).toHaveLength(22);
   for (const place of buildingPlaces) {
+    const view = focusOn(place, 50, 0, phone);
     const hits = placesUnder(project(place, view, phone), buildingPlaces, view, phone);
     const depths = hits.map(({ x, y }) => x - y);
     expect(hits).toContain(place);

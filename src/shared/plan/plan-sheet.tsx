@@ -7,11 +7,11 @@ import {
   periodOf,
   periodStart,
   savedAmounts,
-  spendingSummary,
+  spentIn,
   targetProgress,
   withBudget,
 } from '@/engine';
-import { categories, categoryLabels } from '@/shared/finance/categories';
+import { categoryLabels } from '@/shared/finance/categories';
 import { useFinance } from '@/shared/finance/finance-provider';
 import { buildingPicture } from '@/shared/finance/pictures';
 import { formatDay, formatPeriod } from '@/shared/format/date';
@@ -42,7 +42,7 @@ interface PlanSheetProps {
 
 /** Dönemin başladığı gün, harcama bütçeleri ve birikim hedefleri. Üç adımda sorulur, sonda kaydedilir. */
 export function PlanSheet({ first, onClose }: PlanSheetProps) {
-  const { records, village, today, period: currentPeriod, startDay, replace } = useFinance();
+  const { records, village, categories, today, period: currentPeriod, startDay, replace } = useFinance();
   const { update } = usePreferences();
   const [step, setStep] = useState(0);
   const [day, setDay] = useState(startDay);
@@ -160,13 +160,7 @@ export function PlanSheet({ first, onClose }: PlanSheetProps) {
             ölçülmez, sonra Hedefler ekranından ekleyebilirsin.
           </ThemedText>
           {categories.map((category) => {
-            const { spentKurus } = spendingSummary(
-              category,
-              records?.transactions ?? [],
-              [],
-              addPeriods(period, -1),
-              day
-            );
+            const spentKurus = spentIn(category, records?.transactions ?? [], addPeriods(period, -1), day);
             return (
               <AmountField
                 key={category}

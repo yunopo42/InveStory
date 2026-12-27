@@ -36,19 +36,26 @@ export function LedgerList({ days, accounts }: LedgerListProps) {
 function TransactionRow({ transaction }: { transaction: Transaction }) {
   const openEntry = useOpenEntry();
   const { village } = useFinance();
-  const { type, category, incomeSource, note, amountKurus } = transaction;
+  const { type, refund, installment, recurringId, category, incomeSource, note, amountKurus } = transaction;
   const isIncome = type === 'income';
   const label = isIncome ? incomeSourceLabels[incomeSource ?? 'other'] : categoryLabels[category];
+  const details = [
+    note !== undefined && label,
+    refund && 'İade',
+    recurringId && 'Her ay',
+    installment && `${installment.number}/${installment.count} taksit`,
+  ].filter(Boolean);
+  const comesIn = isIncome || refund;
 
   return (
     <ListRow
       title={note ?? label}
-      detail={note === undefined ? undefined : label}
+      detail={details.length > 0 ? details.join(' · ') : undefined}
       picture={isIncome ? buildingPicture('farm', village) : categoryPicture(category, village)}
       onPress={() => openEntry({ kind: type, transaction })}
       trailing={
-        <ThemedText type="smallBold" themeColor={isIncome ? 'good' : 'text'}>
-          {`${isIncome ? '+' : '−'}${formatTl(amountKurus)}`}
+        <ThemedText type="smallBold" themeColor={comesIn ? 'good' : 'text'}>
+          {`${comesIn ? '+' : '−'}${formatTl(amountKurus)}`}
         </ThemedText>
       }
     />

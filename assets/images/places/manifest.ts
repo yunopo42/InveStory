@@ -107,6 +107,78 @@ export const buildingPictures: Record<BuildingType, readonly Picture[]> = {
     require('./entertainment_4.webp'),
     require('./entertainment_5.webp'),
   ].map(at(3.8)),
+  health: [
+    require('./health_1.webp'),
+    require('./health_2.webp'),
+    require('./health_3.webp'),
+    require('./health_4.webp'),
+    require('./health_5.webp'),
+  ].map(at(3.8)),
+  clothing: [
+    require('./clothing_1.webp'),
+    require('./clothing_2.webp'),
+    require('./clothing_3.webp'),
+    require('./clothing_4.webp'),
+    require('./clothing_5.webp'),
+  ].map(at(3.8)),
+  fuel: [
+    require('./fuel_1.webp'),
+    require('./fuel_2.webp'),
+    require('./fuel_3.webp'),
+    require('./fuel_4.webp'),
+    require('./fuel_5.webp'),
+  ].map(at(3.8)),
+  repair: [
+    require('./repair_1.webp'),
+    require('./repair_2.webp'),
+    require('./repair_3.webp'),
+    require('./repair_4.webp'),
+    require('./repair_5.webp'),
+  ].map(at(3.8)),
+  insurance: [
+    require('./insurance_1.webp'),
+    require('./insurance_2.webp'),
+    require('./insurance_3.webp'),
+    require('./insurance_4.webp'),
+    require('./insurance_5.webp'),
+  ].map(at(3.8)),
+  tolls: [
+    require('./tolls_1.webp'),
+    require('./tolls_2.webp'),
+    require('./tolls_3.webp'),
+    require('./tolls_4.webp'),
+    require('./tolls_5.webp'),
+  ].map(at(3.8)),
+  child: [
+    require('./child_1.webp'),
+    require('./child_2.webp'),
+    require('./child_3.webp'),
+    require('./child_4.webp'),
+    require('./child_5.webp'),
+  ].map(at(3.8)),
+  school: [
+    require('./school_1.webp'),
+    require('./school_2.webp'),
+    require('./school_3.webp'),
+    require('./school_4.webp'),
+    require('./school_5.webp'),
+  ].map(at(3.8)),
+  support: [
+    require('./support_1.webp'),
+    require('./support_2.webp'),
+    require('./support_3.webp'),
+    require('./support_4.webp'),
+    require('./support_5.webp'),
+  ].map(at(3.8)),
+  gifts: [
+    require('./gifts_1.webp'),
+    require('./gifts_2.webp'),
+    require('./gifts_3.webp'),
+    require('./gifts_4.webp'),
+    require('./gifts_5.webp'),
+  ].map(at(3.8)),
+  // Posta Kulesi seviye almaz.
+  post: Array.from({ length: 5 }, () => at(4.4)(require('./post.webp'))),
 };
 
 /** Bütçe konmamış harcama binası: küçük ama sağlam. */
@@ -117,6 +189,16 @@ export const newBuildingPictures: Partial<Record<BuildingType, Picture>> = {
   transport: at(3.8)(require('./transport_new.webp')),
   education: at(3.8)(require('./education_new.webp')),
   entertainment: at(3.8)(require('./entertainment_new.webp')),
+  health: at(3.8)(require('./health_new.webp')),
+  clothing: at(3.8)(require('./clothing_new.webp')),
+  fuel: at(3.8)(require('./fuel_new.webp')),
+  repair: at(3.8)(require('./repair_new.webp')),
+  insurance: at(3.8)(require('./insurance_new.webp')),
+  tolls: at(3.8)(require('./tolls_new.webp')),
+  child: at(3.8)(require('./child_new.webp')),
+  school: at(3.8)(require('./school_new.webp')),
+  support: at(3.8)(require('./support_new.webp')),
+  gifts: at(3.8)(require('./gifts_new.webp')),
 };
 
 /** Hedef yapılarının inşaat aşamaları: %0, 25, 50, 75, 100. */

@@ -34,6 +34,13 @@ yarn-error.*
 .env
 .env*.local
 
+# Supabase aracının geçici dosyaları
+supabase/.temp/
+supabase/.branches/
+
+# Vercel aracının geçici dosyaları
+.vercel/
+
 # typescript
 *.tsbuildinfo
 

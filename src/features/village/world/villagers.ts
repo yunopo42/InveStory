@@ -1,9 +1,11 @@
 import { Group, type Material } from 'three';
 
+import { Boat } from './boat';
 import type { GroundPoint } from './camera';
 import type { WorldMaterials } from './materials';
 import { createModel, type MeshPart } from './models';
-import { doorOf, findRoute } from './roads';
+import { doorOf, findRoute, legsOf, roadHeight } from './roads';
+import { routeLength, Walk } from './walk';
 
 /** Köylünün başının üstünde taşıdığı yük; adlar modeldeki parçalarla aynıdır. */
 export type Load = 'gold' | 'goods' | 'wood' | null;
@@ -13,10 +15,10 @@ type Walkable = GroundPoint & { half: number };
 export interface Errand {
   from: Walkable;
   to: Walkable;
-  load: Load;
-  /** Yola çıkmadan önce beklenecek saniye. */
-  delay?: number;
-  onArrive?: () => void;
+  /** Her yükü bir köylü taşır. */
+  loads: readonly Load[];
+  /** Son yük varınca. */
+  onArrive: () => void;
 }
 
 const LOADS = ['gold', 'goods', 'wood'];
@@ -26,24 +28,17 @@ const LOAD_HEIGHT = 0.39;
 const SIZE = 1.25;
 const STROLL_SPEED = 0.5;
 const ERRAND_SPEED = 1.15;
-/** Uzak binaya giden de en geç bu kadar saniyede varır. */
+/** Uzak binaya giden de en geç bu kadar saniyede varır; başka adaya geçenin yolu uzundur. */
 const ERRAND_SECONDS = 6;
-const BRIDGE = { x: 2.15, y: -5.35, reach: 0.62, rise: 0.17 };
-
-/** Köprünün kavisi; başka yerde yol düzdür. */
-export function roadHeight({ x, y }: GroundPoint): number {
-  const along = (y - BRIDGE.y) / BRIDGE.reach;
-  if (Math.abs(x - BRIDGE.x) > 0.4 || Math.abs(along) >= 1) return 0;
-  return BRIDGE.rise * (1 - along * along);
-}
+const CROSSING_SECONDS = 13;
+/** Peş peşe yürüyen köylülerin arası. */
+const FIRST_STEP = 0.6;
+const STAGGER = 0.45;
 
 class Villager {
   readonly body: Group;
-  private route: GroundPoint[] = [];
-  private leg = 0;
-  private walked = 0;
+  private journey: Walk | null = null;
   private wait = 0;
-  private speed = STROLL_SPEED;
   private stride: number;
   private onArrive: (() => void) | undefined;
 
@@ -62,20 +57,17 @@ class Villager {
   }
 
   get idle(): boolean {
-    return this.leg >= this.route.length - 1 && this.wait <= 0;
+    return (this.journey?.done ?? true) && this.wait <= 0;
   }
 
   walk(route: GroundPoint[], options: { speed: number; wait: number; load: Load; onArrive?: () => void }) {
-    this.route = route;
-    this.leg = 0;
-    this.walked = 0;
-    this.speed = options.speed;
+    this.journey = new Walk(route, options.speed);
     this.wait = options.wait;
     this.onArrive = options.onArrive;
     for (const part of this.body.children) {
       if (LOADS.includes(part.name)) part.visible = part.name === options.load;
     }
-    this.place(0);
+    this.place(this.journey);
   }
 
   update(delta: number): void {
@@ -84,42 +76,24 @@ class Villager {
       this.pose(0);
       return;
     }
-    if (this.leg >= this.route.length - 1) return;
-    this.walked += this.speed * delta;
-    let length = this.legLength();
-    while (this.walked >= length) {
-      this.walked -= length;
-      this.leg += 1;
-      if (this.leg >= this.route.length - 1) {
-        this.walked = 0;
-        this.place(0);
-        this.pose(0);
-        const arrived = this.onArrive;
-        this.onArrive = undefined;
-        arrived?.();
-        return;
-      }
-      length = this.legLength();
+    const { journey } = this;
+    if (!journey || journey.done) return;
+    journey.advance(delta);
+    this.place(journey);
+    if (journey.done) {
+      this.pose(0);
+      const arrived = this.onArrive;
+      this.onArrive = undefined;
+      arrived?.();
+      return;
     }
-    this.place(this.walked / length);
-    this.stride += delta * 9 * (this.speed / STROLL_SPEED) ** 0.6;
+    this.stride += delta * 9 * (journey.speed / STROLL_SPEED) ** 0.6;
     this.pose(Math.sin(this.stride) * 0.6);
   }
 
-  private legLength(): number {
-    const from = this.route[this.leg];
-    const to = this.route[this.leg + 1];
-    return Math.hypot(to.x - from.x, to.y - from.y);
-  }
-
-  private place(part: number): void {
-    const from = this.route[this.leg];
-    const to = this.route[this.leg + 1] ?? from;
-    const x = from.x + (to.x - from.x) * part;
-    const y = from.y + (to.y - from.y) * part;
-    this.body.position.set(x, roadHeight({ x, y }) + 0.01, -y);
-    // Model -y yönüne bakar.
-    if (to !== from) this.body.rotation.y = Math.atan2(to.x - from.x, from.y - to.y);
+  private place({ position, heading }: Walk): void {
+    this.body.position.set(position.x, roadHeight(position) + 0.01, -position.y);
+    if (heading !== null) this.body.rotation.y = heading;
   }
 
   private pose(swing: number): void {
@@ -136,10 +110,13 @@ export class Villagers {
   readonly group = new Group();
   private readonly strollers: { villager: Villager; at: Walkable }[] = [];
   private readonly carriers = new Set<Villager>();
+  private readonly ferries = new Set<Boat>();
   private count = 0;
 
   constructor(
     private readonly parts: readonly MeshPart[],
+    /** Kayık ve yükü bu modeldedir. */
+    private readonly life: readonly MeshPart[],
     private readonly materials: WorldMaterials,
     private readonly stops: readonly Walkable[],
     strollers: number,
@@ -153,20 +130,57 @@ export class Villagers {
     }
   }
 
-  send({ from, to, load, delay = 0, onArrive }: Errand): void {
-    const villager = this.create();
+  /** Yükleri taşır. Başka adaya gidiyorsa köylüler iskeleye bırakır, kayık karşıya geçirir. */
+  send({ from, to, loads, onArrive }: Errand): void {
     const route = findRoute(doorOf(from), doorOf(to));
-    this.carriers.add(villager);
-    villager.walk(route, {
-      speed: Math.max(ERRAND_SPEED, routeLength(route) / ERRAND_SECONDS),
-      wait: delay,
-      load,
-      onArrive: () => {
-        this.carriers.delete(villager);
-        this.group.remove(villager.body);
-        onArrive?.();
-      },
+    const legs = legsOf(route);
+    const seconds = legs.some(({ sea }) => sea) ? CROSSING_SECONDS : ERRAND_SECONDS;
+    const speed = Math.max(ERRAND_SPEED, routeLength(route) / seconds);
+    const start = (index: number, wait: number) => {
+      const leg = legs[index];
+      if (!leg) {
+        onArrive();
+        return;
+      }
+      const next = () => start(index + 1, 0);
+      if (leg.sea) this.sail(leg.points, speed, next);
+      else this.carry(leg.points, loads, speed, wait, next);
+    };
+    start(0, FIRST_STEP);
+  }
+
+  private carry(route: GroundPoint[], loads: readonly Load[], speed: number, wait: number, next: () => void): void {
+    loads.forEach((load, i) => {
+      const villager = this.create();
+      this.carriers.add(villager);
+      villager.walk(route, {
+        speed,
+        wait: wait + i * STAGGER,
+        load,
+        onArrive: () => {
+          this.carriers.delete(villager);
+          this.group.remove(villager.body);
+          if (i === loads.length - 1) next();
+        },
+      });
     });
+  }
+
+  private sail(way: GroundPoint[], speed: number, next: () => void): void {
+    const ferry = new Boat(this.life, this.materials);
+    // Kayığı bir köylü götürür.
+    const rower = new Villager(this.parts, this.materials, 2);
+    ferry.group.add(rower.body);
+    rower.body.position.set(0, 0.17, 0.36);
+    ferry.load(true);
+    // İlk ve son nokta iskeledir; kayık yanlarında durur.
+    ferry.sail(way.slice(1, -1), speed, () => {
+      this.ferries.delete(ferry);
+      this.group.remove(ferry.group);
+      next();
+    });
+    this.ferries.add(ferry);
+    this.group.add(ferry.group);
   }
 
   update(delta: number): void {
@@ -183,6 +197,7 @@ export class Villagers {
       stroller.villager.update(delta);
     }
     for (const carrier of [...this.carriers]) carrier.update(delta);
+    for (const ferry of [...this.ferries]) ferry.update(delta);
   }
 
   private create(): Villager {
@@ -195,11 +210,4 @@ export class Villagers {
   private anyStop(): Walkable {
     return this.stops[Math.floor(this.random() * this.stops.length)];
   }
-}
-
-function routeLength(route: readonly GroundPoint[]): number {
-  return route.reduce(
-    (sum, point, i) => (i === 0 ? 0 : sum + Math.hypot(point.x - route[i - 1].x, point.y - route[i - 1].y)),
-    0
-  );
 }

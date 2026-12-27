@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { spendingSummary } from '@/engine';
+import { isSpendingBuilding, spendingSummary } from '@/engine';
 import { useOpenEntry, type Entry } from '@/shared/entry/entry-provider';
 import { budgetColors, budgetText, usedPercent } from '@/shared/finance/budget-text';
 import { buildingInfo } from '@/shared/finance/building-info';
@@ -21,7 +21,7 @@ import { buildingStats } from './building-stats';
 import { levelHint } from './level-hint';
 import { PlacePanel, StatRows } from './place-panel';
 
-type Page = { label: string; href: '/wallet' | '/investments' | '/goals' };
+type Page = { label: string; href: '/wallet' | '/investments' | '/goals' | '/post' };
 
 interface Actions {
   page: Page;
@@ -40,12 +40,11 @@ const actions: Record<Exclude<BuildingType, SpendingBuildingType>, Actions> = {
     entry: { label: 'Yatırım ekle', open: { kind: 'investment' } },
   },
   farm: { page: wallet, entry: { label: 'Gelir ekle', open: { kind: 'income' } } },
+  post: { page: { label: 'Posta Kulesi’ni aç', href: '/post' } },
 };
 
-const isSpending = (type: BuildingType): type is SpendingBuildingType => !(type in actions);
-
 function actionsFor(type: BuildingType): Actions {
-  if (!isSpending(type)) return actions[type];
+  if (!isSpendingBuilding(type)) return actions[type];
   return {
     page: { label: 'Bütçeyi ayarla', href: '/goals' },
     entry: { label: 'Gider ekle', open: { kind: 'expense', category: type } },
@@ -62,9 +61,7 @@ export function BuildingPanel({ building, onClose }: { building: BuildingState; 
   const { type, level, percent, stars } = building;
   const { name, meaning } = buildingInfo[type];
   const { page, entry } = actionsFor(type);
-  const spending = isSpending(type)
-    ? spendingSummary(type, records.transactions, records.budgets, period, startDay)
-    : null;
+  const spending = isSpendingBuilding(type) ? spendingSummary(type, records, period, startDay) : null;
   const missing = missingPlan(building);
   // Hedefi olmayan ya da dolan bina önce yeni hedef ister.
   const asksTarget = (type === 'bank' || type === 'investment') && (percent === null || percent >= 100);
@@ -74,11 +71,11 @@ export function BuildingPanel({ building, onClose }: { building: BuildingState; 
       picture={pictureOf(building)}
       title={name}
       meaning={meaning}
-      level={missing ? undefined : level}
+      level={missing || type === 'post' ? undefined : level}
       stars={stars}
       onClose={onClose}>
       <StatRows stats={buildingStats(type, { records, balances, summary, period, startDay, today })} />
-      {spending && isSpending(type) && (
+      {spending && isSpendingBuilding(type) && (
         <>
           {spending.budgetKurus !== null && (
             <ProgressBar

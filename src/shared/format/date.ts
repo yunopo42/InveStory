@@ -30,10 +30,15 @@ export function isDateString(value: unknown): value is DateString {
   return typeof value === 'string' && parseDate(formatDate(value)) === value;
 }
 
+/** `2026-03-01`, -1 → `2026-02-28` */
+export function addDays(date: DateString, count: number): DateString {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day + count)).toISOString().slice(0, 10);
+}
+
 /** `2026-03-01` → `2026-02-28` */
 export function dayBefore(date: DateString): DateString {
-  const [year, month, day] = date.split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
+  return addDays(date, -1);
 }
 
 const MONTH_NAMES = [

@@ -18,6 +18,8 @@ export interface TransactionValues {
   amount: string;
   category: TransactionCategory;
   incomeSource: IncomeSource;
+  /** Harcama değil, geri gelen para. */
+  refund: boolean;
   accountId: string;
   note: string;
   date: string;
@@ -33,6 +35,7 @@ export function transactionValues(
     amount: transaction ? toAmountInput(transaction.amountKurus) : '',
     category: transaction?.category ?? category,
     incomeSource: transaction?.incomeSource ?? 'salary',
+    refund: transaction?.refund ?? false,
     accountId: transaction?.accountId ?? (transaction ? DEFAULT_ACCOUNT_ID : accountId),
     note: transaction?.note ?? '',
     date: formatDate(transaction?.date ?? today),
@@ -42,7 +45,9 @@ export function transactionValues(
 export function readTransaction(
   type: Transaction['type'],
   values: TransactionValues,
-  today: DateString
+  today: DateString,
+  /** Formda görünmeyen bilgi kaybolmasın diye düzenlenen kayıttan alınır. */
+  { installment, placeholder, recurringId }: Pick<Transaction, 'installment' | 'placeholder' | 'recurringId'> = {}
 ): Read<Transaction, TransactionValues> {
   const amount = readAmount(values.amount);
   const date = readPastDate(values.date, today);
@@ -57,6 +62,10 @@ export function readTransaction(
       amountKurus: amount.kurus,
       category: type === 'expense' ? values.category : 'other',
       ...(type === 'income' && { incomeSource: values.incomeSource }),
+      ...(type === 'expense' && values.refund && { refund: true as const }),
+      ...(type === 'expense' && installment && { installment }),
+      ...(type === 'expense' && !values.refund && placeholder && { placeholder }),
+      ...(!values.refund && recurringId && { recurringId }),
       accountId: values.accountId,
       ...(note !== '' && { note }),
       date: date.date,

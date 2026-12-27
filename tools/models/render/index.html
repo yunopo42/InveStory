@@ -82,30 +82,39 @@
 
   const spans = { castle: 5.6, investment: 5.6, farm: 4.8 };
   const growing = ['castle', 'bank', 'treasury', 'investment', 'farm'];
-  const spending = ['market', 'restaurant', 'housing', 'transport', 'education', 'entertainment'];
+  const spending = [
+    'market', 'restaurant', 'housing', 'transport', 'education', 'entertainment', 'health', 'clothing',
+    'fuel', 'repair', 'insurance', 'tolls', 'child', 'school', 'support', 'gifts',
+  ];
+  /** Yalnızca klasörde olan modeller çekilir; tek binanın resmini yenilemek için hepsini üretmek gerekmez. */
+  const exists = async (name) => (await fetch(`/models/${name}.glb`)).ok;
   const wanted = new URLSearchParams(location.search).get('only')?.split(',');
   const on = (group) => !wanted || wanted.includes(group);
 
   if (on('places') || on('spending')) {
     for (const kind of spending) {
-      await shoot(`places/${kind}_new.webp`, [await model(`${kind}_new`)], { span: 3.8 });
-      for (let level = 1; level <= 5; level += 1) {
-        await shoot(`places/${kind}_${level}.webp`, [await model(`${kind}_lv${level}`)], { span: 3.8 });
+      for (const [form, file] of [['new', 'new'], ['lv1', 1], ['lv2', 2], ['lv3', 3], ['lv4', 4], ['lv5', 5]]) {
+        if (!(await exists(`${kind}_${form}`))) continue;
+        await shoot(`places/${kind}_${file}.webp`, [await model(`${kind}_${form}`)], { span: 3.8 });
       }
     }
+    if (await exists('post')) await shoot('places/post.webp', [await model('post')], { span: 4.4 });
   }
-  if (on('places')) {
+  if (on('places') || on('growing')) {
     for (const kind of growing) {
       for (let level = 1; level <= 5; level += 1) {
         const items = [await model(`${kind}_lv${level}`)];
-        if (kind === 'investment') {
+        if (kind === 'castle') {
           const guard = await dragon({ wings: 0.8, scale: 1.5 });
-          guard.position.set(0.1, 1.46, -0.55);
+          // buildings.py, TERRACE
+          guard.position.set(-0.4, [0.95, 1.15, 1.4, 1.65, 1.85][level - 1] + 0.04, -0.4);
           items.push(guard);
         }
         await shoot(`places/${kind}_${level}.webp`, items, { span: spans[kind] ?? 3.8 });
       }
     }
+  }
+  if (on('places')) {
     for (const kind of ['ship', 'tower', 'statue']) {
       for (let stage = 1; stage <= 5; stage += 1) {
         await shoot(`places/goal_${kind}_${stage}.webp`, [await model(`goal_${kind}_${stage}`)], { span: 3.8 });

@@ -1,5 +1,6 @@
 import { calculateVillage, moneySummary } from '@/engine';
 import { mockInvestments } from '@/shared/mock';
+import { emptySnapshot } from '@/shared/storage/backup';
 import type { Investment, MarketPrices } from '@/shared/types';
 
 import {
@@ -95,16 +96,11 @@ test('fiyat değişince net varlık değişir, bina seviyesi değişmez', () => 
   ];
   const at = (tryPerUnit: number, tryPerGram: number) => {
     const records = {
-      accounts: [],
-      transactions: [],
-      transfers: [],
-      budgets: [],
+      ...emptySnapshot,
       investments: withMarketPrices([dollars, grams, ...mockInvestments], {
         rates: { USD: rate(tryPerUnit) },
         gold: goldAt(tryPerGram),
       }),
-      goals: [],
-      contributions: [],
     };
     return {
       netWorth: moneySummary(records, '2026-12', 1).netWorthKurus,

@@ -56,7 +56,37 @@ export function HistoryScreen() {
       }
       onBack={goBack}
       subject={period}
-      stage={historyStage(report.village)}>
+      stage={historyStage(report.village)}
+      aside={
+        reports.length > 1 && (
+          <Appear order={3}>
+            <Card>
+              <ThemedText type="heading" accessibilityRole="header">
+                Bütün dönemler
+              </ThemedText>
+              {reports.map((item) => (
+                <ListRow
+                  key={item.period}
+                  title={formatPeriod(item.period, startDay)}
+                  detail={`Gider ${formatTl(item.expenseKurus)}`}
+                  picture={buildingPicture('castle', item.village)}
+                  trailing={
+                    <>
+                      <ThemedText type="smallBold">
+                        {formatTl(item.saved.bank + item.saved.investment)}
+                      </ThemedText>
+                      <ThemedText type="small" themeColor="textSecondary">
+                        birikim
+                      </ThemedText>
+                    </>
+                  }
+                  onPress={() => setChosen(item.period)}
+                />
+              ))}
+            </Card>
+          </Appear>
+        )
+      }>
       <Appear order={0}>
         <Card>
           <PeriodSwitcher
@@ -77,34 +107,6 @@ export function HistoryScreen() {
       <Appear order={2}>
         <PeriodVillage report={report} />
       </Appear>
-      {reports.length > 1 && (
-        <Appear order={3}>
-          <Card>
-            <ThemedText type="heading" accessibilityRole="header">
-              Bütün dönemler
-            </ThemedText>
-            {reports.map((item) => (
-              <ListRow
-                key={item.period}
-                title={formatPeriod(item.period, startDay)}
-                detail={`Gider ${formatTl(item.expenseKurus)}`}
-                picture={buildingPicture('castle', item.village)}
-                trailing={
-                  <>
-                    <ThemedText type="smallBold">
-                      {formatTl(item.saved.bank + item.saved.investment)}
-                    </ThemedText>
-                    <ThemedText type="small" themeColor="textSecondary">
-                      birikim
-                    </ThemedText>
-                  </>
-                }
-                onPress={() => setChosen(item.period)}
-              />
-            ))}
-          </Card>
-        </Appear>
-      )}
     </SceneScreen>
   );
 }

@@ -3,16 +3,17 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { goalPictures, pilePictures, type Picture } from '@/assets/images/places/manifest';
+import { dragonPictures, goalPictures, pilePictures, type Picture } from '@/assets/images/places/manifest';
 import { useFinance } from '@/shared/finance/finance-provider';
 import { buildingPicture } from '@/shared/finance/pictures';
-import { BottomTabInset, EdgeColor, Radius, Spacing } from '@/shared/theme/theme';
+import { EdgeColor, Radius, Spacing } from '@/shared/theme/theme';
 import { useTheme } from '@/shared/theme/use-theme';
 import { tapFeedback } from '@/shared/ui/haptics';
 import { Icon } from '@/shared/ui/icon';
 import { ThemedText } from '@/shared/ui/themed-text';
 import { ThemedView } from '@/shared/ui/themed-view';
 import { Thumbnail } from '@/shared/ui/thumbnail';
+import { useTabInset } from '@/shared/ui/use-layout';
 
 import type { Entry } from './entry-provider';
 
@@ -27,15 +28,27 @@ export function QuickActions({ onSelect, hasGoal, canTransfer }: QuickActionsPro
   const insets = useSafeAreaInsets();
   const { village } = useFinance();
   const [open, setOpen] = useState(false);
-  const bottom = BottomTabInset + insets.bottom + Spacing.three;
+  const bottom = useTabInset() + insets.bottom + Spacing.three;
 
   const actions: { kind: Entry['kind']; picture: Picture; label: string; detail?: string }[] = [
+    {
+      kind: 'sentence',
+      picture: dragonPictures.awake,
+      label: 'Ejderhaya anlat',
+      detail: 'Dün markette 250 lira harcadım',
+    },
     { kind: 'expense', picture: buildingPicture('market', village), label: 'Gider ekle' },
     { kind: 'income', picture: buildingPicture('farm', village), label: 'Gelir ekle' },
     {
+      kind: 'statement',
+      picture: buildingPicture('post', village),
+      label: 'Ekstre yükle',
+      detail: 'Unuttuğun harcamaları tamamlar',
+    },
+    {
       kind: 'saving',
       picture: goalPictures.tower[2],
-      label: 'Hedefe para ayır',
+      label: 'Para ayır',
       detail: hasGoal ? undefined : 'Önce bir hedef ekle',
     },
     { kind: 'investment', picture: pilePictures.gold, label: 'Yatırım ekle' },

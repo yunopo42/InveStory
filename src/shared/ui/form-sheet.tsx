@@ -13,6 +13,7 @@ import { successFeedback } from './haptics';
 import { Icon } from './icon';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
+import { useOpensAsDialog } from './use-layout';
 
 interface FormSheetProps {
   title: string;
@@ -45,9 +46,13 @@ export function FormSheet({
   removal,
 }: FormSheetProps) {
   const theme = useTheme();
+  const dialog = useOpensAsDialog();
+  // Ortada açılan form içeriği kadar uzar, telefonda ekranı doldurur.
+  const stretch = dialog ? styles.shrink : styles.fill;
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  /** Yalnızca çıktığı adımda görünür. */
+  const [failure, setFailure] = useState<{ text: string; page?: number } | null>(null);
 
   const run = async (action: () => Promise<boolean>, failureText: string) => {
     setBusy(true);
@@ -58,17 +63,19 @@ export function FormSheet({
         onClose();
         return;
       }
+      // Hatalı alan ekranın altında kalmış olabilir; düğme çalışmıyor sanılmasın.
+      setFailure({ text: '⚠ Eksik ya da hatalı bir alan var, işaretli yere bak.', page });
     } catch {
-      setFailure(failureText);
+      setFailure({ text: failureText, page });
     }
     setBusy(false);
   };
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose}>
-      <SafeAreaProvider>
-        <ThemedView type="sky" style={styles.fill}>
-          <SafeAreaView edges={['top', 'left', 'right']} style={styles.fill}>
+    <Modal transparent={dialog} animationType={dialog ? 'fade' : 'slide'} onRequestClose={onClose}>
+      <SafeAreaProvider style={dialog && styles.backdrop}>
+        <ThemedView type="sky" style={dialog ? styles.dialog : styles.fill}>
+          <SafeAreaView edges={dialog ? [] : ['top', 'left', 'right']} style={stretch}>
             <View style={styles.header}>
               <Image source={cloudImages[0]} accessible={false} style={[styles.cloud, styles.leftCloud]} />
               <Image source={cloudImages[1]} accessible={false} style={[styles.cloud, styles.rightCloud]} />
@@ -95,12 +102,12 @@ export function FormSheet({
                 </ThemedView>
               </Pressable>
             </View>
-            <ThemedView style={styles.sheet}>
-              <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+            <ThemedView style={[styles.sheet, stretch]}>
+              <KeyboardAvoidingView behavior="padding" style={stretch}>
                 <ScrollView
                   key={page}
                   keyboardShouldPersistTaps="handled"
-                  style={styles.fill}
+                  style={stretch}
                   contentContainerStyle={styles.content}>
                   {children}
                   {removal && !confirming && (
@@ -116,9 +123,9 @@ export function FormSheet({
                   type="backgroundElement"
                   style={[styles.footer, { borderTopColor: theme.border }]}>
                   <SafeAreaView edges={['bottom']} style={styles.actions}>
-                    {failure && (
+                    {failure && failure.page === page && (
                       <ThemedText themeColor="danger" accessibilityLiveRegion="polite">
-                        {failure}
+                        {failure.text}
                       </ThemedText>
                     )}
                     {removal && confirming ? (
@@ -164,6 +171,25 @@ export function FormSheet({
 const styles = StyleSheet.create({
   fill: {
     flex: 1,
+  },
+  shrink: {
+    flexShrink: 1,
+    minHeight: 0,
+  },
+  backdrop: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.four,
+    backgroundColor: 'rgba(8, 24, 40, 0.55)',
+  },
+  dialog: {
+    width: '100%',
+    maxWidth: 600,
+    maxHeight: '100%',
+    overflow: 'hidden',
+    borderRadius: Radius.large,
+    borderCurve: 'continuous',
+    boxShadow: '0 18px 60px rgba(8, 24, 40, 0.45)',
   },
   header: {
     width: '100%',
@@ -211,7 +237,6 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   sheet: {
-    flex: 1,
     overflow: 'hidden',
     borderTopLeftRadius: Radius.large,
     borderTopRightRadius: Radius.large,

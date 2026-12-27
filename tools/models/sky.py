@@ -4,10 +4,10 @@ import random
 import bpy
 from mathutils import Matrix, Vector
 from mathutils.geometry import delaunay_2d_cdt
-from kit import apply, ball, box, bush, cyl, lamp_mat, mat, mesh, tree
-from parts import CREAM, STONE, STONE_D, STONE_L, WOOD, WOOD_D, WOOD_L, beam, cone_roof, crate_of, door, stone_block, window
+from kit import apply, ball, box, bush, cyl, lamp_mat, mat, mesh, torus, tree
+from parts import CREAM, STONE, STONE_D, STONE_L, WOOD, WOOD_D, WOOD_L, beam, cone_roof, crate_of, lantern, sack, stone_block
 import dragon
-from scenery import band, contains, grown
+from scenery import HALF, LAYOUT, band, contains, grown, jetty, outline, paths, shallows, to_segment
 
 RED = '#C94F3D'
 
@@ -37,18 +37,13 @@ CLOUDS = [('cloud_a', lambda: cloud(3, 1.05, 6), (0, 0, 0)), ('cloud_b', lambda:
 
 # --- Bulutların altındaki adalar -------------------------------------------------
 
-def land(radius, seed, top='#82BB5E', edge='#6FAE4E', sand='#F1DDAA'):
-    """Yuvarlak, kumsallı ada. Çim yüzeyi z=0'dadır, köyle aynı yükseklikte."""
-    rnd = random.Random(seed)
-    shift = [rnd.uniform(0, math.tau) for _ in range(3)]
-    n, line = 110, []
-    for i in range(n):
-        a = i * math.tau / n
-        r = radius * (1 + 0.13 * math.sin(2 * a + shift[0]) + 0.08 * math.sin(3 * a + shift[1]) + 0.03 * math.sin(7 * a + shift[2]))
-        line.append(Vector((r * math.cos(a), r * math.sin(a))))
+def land(shape, seed, top='#82BB5E', edge='#6FAE4E', sand='#F1DDAA'):
+    """Kumsallı ada: `shape` yarıçap ya da hazır kıyı çizgisi. Çim yüzeyi z=0'dadır, köyle aynı yükseklikte."""
+    line = shape if isinstance(shape, list) else ragged(shape, seed)
+    n = len(line)
     pts = list(line)
     step = 0.4
-    m = int(radius * 1.4 / step)
+    m = int(max(p.length for p in line) * 1.2 / step)
     for j in range(-m, m + 1):
         for i in range(-m, m + 1):
             p = Vector(((i + 0.5 * (j % 2)) * step, j * step * 0.9))
@@ -60,6 +55,18 @@ def land(radius, seed, top='#82BB5E', edge='#6FAE4E', sand='#F1DDAA'):
     band(a, 0.0, b, -0.18, mat(edge, 0.95), False)
     band(b, -0.18, c, -0.38, mat(sand, 0.95))
     band(c, -0.38, d, -0.6, mat(sand, 0.95))
+    return line
+
+
+def ragged(radius, seed):
+    """Girintili çıkıntılı daire."""
+    rnd = random.Random(seed)
+    shift = [rnd.uniform(0, math.tau) for _ in range(3)]
+    n, line = 110, []
+    for i in range(n):
+        a = i * math.tau / n
+        r = radius * (1 + 0.13 * math.sin(2 * a + shift[0]) + 0.08 * math.sin(3 * a + shift[1]) + 0.03 * math.sin(7 * a + shift[2]))
+        line.append(Vector((r * math.cos(a), r * math.sin(a))))
     return line
 
 
@@ -105,52 +112,140 @@ def mountain(x, y, r, h, seed, snow):
             mesh(v, faces, mat('#F7FBFF', 0.9) if white else mat('#8F96AE', 0.95))
 
 
+# --- Üstünde bina olan adalar: yerleşimleri layout.json içindedir -------------------
+
+def settled(name, spots, seed, top, edge, lanterns, clear=()):
+    """Arsaları, yolu ve iskelesi olan ada. `spots`: kıyının ayrıca sarması gereken yerler (x, y, yarıçap)."""
+    region = next(r for r in LAYOUT['regions'] if r['id'] == name)
+    plots = [(x, y, HALF.get(kind, 1.05)) for kind, (x, y) in region['plots'].items()]
+    line = land(outline([(x, y, h * 1.414 + 0.5) for x, y, h in plots] + list(spots), 150), seed, top, edge)
+    paths(region['roads'], random.Random(seed))
+    jetty(*region['pier'])
+    for x, y in lanterns:
+        lantern(x, y, 0, 0.5)
+    roads = [*region['roads'], region['pier']]
+
+    def free(x, y, margin=0.0):
+        """Arsa, yol ve süslerin dışı."""
+        return (all(abs(x - a) > h + 0.16 + margin or abs(y - b) > h + 0.16 + margin for a, b, h in plots)
+                and min(to_segment(x, y, r) for r in roads) > 0.48
+                and all(math.hypot(x - a, y - b) > r for a, b, r in clear))
+
+    def low(x, y):
+        """Arkasında bina var: oraya yalnızca alçak bitki konur, yoksa binayı kapatır."""
+        return any(not free(x - d * 0.707, y + d * 0.707) for d in (0.3, 0.7, 1.1))
+
+    return line, free, low
+
+
+def greenery(line, free, low, seed, count, high, short):
+    """Boş yerlere bitki: binaların önüne `short`, başka yere `high`."""
+    rnd, placed = random.Random(seed), []
+    reach = max(p.length for p in line)
+    for _ in range(count * 40):
+        if len(placed) >= count:
+            return
+        p = Vector((rnd.uniform(-reach, reach), rnd.uniform(-reach, reach)))
+        if not contains(line, p) or min((p - q).length for q in line[::2]) < 0.25 or not free(p.x, p.y):
+            continue
+        behind = low(p.x, p.y)
+        if any((p - q).length < (0.32 if behind else 0.46) for q in placed):
+            continue
+        placed.append(p)
+        (short if behind else high)(p.x, p.y, rnd)
+
+
+def flowers(x, y, q):
+    if q.random() < 0.65:
+        bush(x, y, 0, q.uniform(0.8, 1.3), q.choice((None, '#FFD34E', '#FF7FA5', '#FFFFFF')))
+        return
+    for _ in range(4):
+        ball(x + q.uniform(-0.12, 0.12), y + q.uniform(-0.12, 0.12), 0.05, 0.03, mat(q.choice(('#FF7FA5', '#FFD34E', '#FFFFFF', '#B78BF0'))), detail=1)
+
+
+def pebbles(x, y, q):
+    if q.random() < 0.55:
+        dragon.rock(x, y, 0, q.uniform(0.07, 0.15), (1.2, 1, 0.8), int(x * 100), 1).data.materials[0] = mat('#A7A9B8', 0.95)
+    else:
+        bush(x, y, 0, q.uniform(0.7, 1.1), q.choice((None, '#FFFFFF')))
+
+
 def peak():
-    """Karlı Zirve."""
-    line = land(3.3, 4, '#A9C98F', '#8FB377')
-    mountain(-0.1, 0.6, 2.0, 4.3, 2, 2.2)
-    mountain(1.35, 0.1, 1.35, 2.7, 6, 1.7)
-    mountain(-1.5, 0.1, 1.2, 2.2, 9, 1.5)
-    scatter(line, 5, 26, lambda x, y, q: tree(x, y, 0, q.uniform(1.4, 2.2), 'pine'), [(-0.1, 0.6, 2.0), (1.35, 0.1, 1.35), (-1.5, 0.1, 1.2)])
+    """Ejderha Adası: karlı dağların eteğinde Mağara, Banka ve Hazine."""
+    hills = [(-3.0, 3.2, 1.75, 4.6, 2, 2.3), (-0.5, 4.0, 1.35, 3.2, 6, 1.9), (-4.2, 1.0, 1.15, 2.5, 9, 1.7)]
+    line, free, low = settled('peak', [(x, y, r + 0.1) for x, y, r, *_ in hills] + [(2.4, -2.9, 1.35), (3.2, -0.6, 1.1)], 4, '#A9C98F', '#8FB377',
+                              [(0.98, -0.12), (2.72, -1.6), (1.88, -3.6), (-3.2, -0.95)], [(x, y, r * 0.98) for x, y, r, *_ in hills] + [(2.3, -2.9, 1.0)])
+    for hill in hills:
+        mountain(*hill)
+    # İskele yolunun üstünde ejderha kapısı
+    gx, gy = 2.3, -2.75
+    for s in (-1, 1):
+        stone_block(gx + s * 0.52, gy, 0, 0.3, 0.3, 0.95, 5 + s, STONE, 5)
+        box(gx + s * 0.52, gy, 0.95, 0.38, 0.38, 0.08, mat(STONE_D), 0.012)
+        ball(gx + s * 0.52, gy, 1.16, 0.13, mat('#FFC93A', 0.3, 0.5, emit=0.1), detail=3)
+        for k in range(3):
+            cyl(gx + s * (0.72 + k * 0.02), gy, 0.42 + k * 0.17, 0.05, 0.16, mat('#C2503A'), 0, 5, rot=(0, s * math.radians(75), 0))
+    greenery(line, free, low, 5, 58, lambda x, y, q: tree(x, y, 0, q.uniform(1.4, 2.3), 'pine'), pebbles)
+    return shallows(line)
 
 
 def lighthouse():
-    """Fener Adası."""
-    line = land(2.7, 9)
-    for x, y, r, s in ((0.1, 0.35, 1.0, 1), (0.8, 0.7, 0.7, 3), (-0.7, 0.75, 0.75, 5)):
-        dragon.rock(x, y, -0.02, r, (1.1, 1, 0.85), s, 2).data.materials[0] = mat('#A9A7A2', 0.95)
-    z = 0.72
+    """Araba Adası: dört yol ağzı ve ucunda deniz feneri."""
+    fx, fy = 0.0, 4.35
+    line, free, low = settled('lighthouse', [(fx, fy, 1.25), (0, -3.4, 1.0)], 9, '#82BB5E', '#6FAE4E',
+                              [(0.46, 0.46), (-0.46, -0.46), (0.46, -3.7), (-0.46, 3.1)], [(fx, fy, 1.05)])
+    for x, y, r, s in ((fx, fy + 0.1, 0.85, 1), (fx + 0.65, fy + 0.25, 0.5, 3), (fx - 0.65, fy + 0.15, 0.55, 5)):
+        dragon.rock(x, y, -0.02, r, (1.1, 1, 0.8), s, 2).data.materials[0] = mat('#A9A7A2', 0.95)
+    z = 0.58
     for i in range(6):
         r0, r1 = 0.42 - i * 0.032, 0.42 - (i + 1) * 0.032
-        cyl(0.1, 0.3, z + i * 0.42, r0, 0.42, mat(RED if i % 2 else CREAM, 0.85), r1, 16)
+        cyl(fx, fy, z + i * 0.42, r0, 0.42, mat(RED if i % 2 else CREAM, 0.85), r1, 16)
     top = z + 6 * 0.42
-    cyl(0.1, 0.3, top, 0.36, 0.07, mat(STONE_D), sides=16)
-    cyl(0.1, 0.3, top + 0.07, 0.17, 0.3, lamp_mat(), sides=12)
-    cone_roof(0.1, 0.3, top + 0.37, 0.28, 0.34, (RED, RED, RED), 12)
-    # Bekçi evi
-    box(-1.05, -0.55, 0, 0.75, 0.62, 0.45, mat(CREAM, 0.9), 0.01)
-    from kit import gable
-    gable(-1.05, -0.55, 0.45, 0.75, 0.62, 0.34, mat('#3F6E9A', 0.9), 'x', 0.1)
-    door('l', -1.05, -0.86, 0, 0.2, 0.3)
-    for i in range(8):
-        box(1.2 + i * 0.19, -1.7, -0.12, 0.16, 0.5, 0.05, mat(WOOD_L if i % 2 else '#B98556'), 0.008)
-    scatter(line, 7, 12, lambda x, y, q: tree(x, y, 0, q.uniform(1.2, 1.7)), [(0.1, 0.4, 1.5), (-1.05, -0.55, 0.8), (1.6, -1.7, 0.9)])
+    cyl(fx, fy, top, 0.36, 0.07, mat(STONE_D), sides=16)
+    cyl(fx, fy, top + 0.07, 0.17, 0.3, lamp_mat(), sides=12)
+    cone_roof(fx, fy, top + 0.37, 0.28, 0.34, (RED, RED, RED), 12)
+    # Yol ağzında tekerlek biçiminde taş göbek
+    cyl(0, 0, 0.0, 0.42, 0.03, mat('#D3BC87', 0.95), sides=20)
+    torus(0, 0, 0.03, 0.4, 0.03, mat(STONE_D))
+    for i in range(3):
+        a = i * math.pi / 3
+        beam((-0.38 * math.cos(a), -0.38 * math.sin(a), 0.035), (0.38 * math.cos(a), 0.38 * math.sin(a), 0.035), 0.05, mat(STONE_D))
+    greenery(line, free, low, 7, 46, lambda x, y, q: tree(x, y, 0, q.uniform(1.2, 1.8), 'round' if q.random() < 0.75 else 'pine'), flowers)
+    return shallows(line)
 
 
 def forest():
-    """Kadim Orman."""
-    line = land(3.2, 13, '#6FA957', '#5E9548')
-    bark, z = mat('#7B5638', 0.95), 0
-    dragon.blob([(0, 0.2, 0.2 + i * 0.26, 0.5 - i * 0.035, (1, 1, 1.2)) for i in range(9)] +
-                [(0.62 * math.cos(a), 0.2 + 0.62 * math.sin(a), 0.08, 0.24, (1.5, 1.5, 0.8)) for a in (0.2, 1.5, 2.7, 3.9, 5.2)], bark, 0.06)
+    """Aile Adası: ulu ağacın altında küçük mahalle."""
+    tx, ty = -3.35, 3.35
+    line, free, low = settled('forest', [(tx, ty, 1.7), (-3.4, 0, 1.0)], 13, '#7DB95A', '#66A04B',
+                              [(0.46, 0.46), (-0.46, -0.46), (-3.7, -0.46), (0.46, 2.6)], [(tx, ty, 1.1)])
+    bark = mat('#7B5638', 0.95)
+    dragon.blob([(tx, ty, 0.2 + i * 0.26, 0.5 - i * 0.035, (1, 1, 1.2)) for i in range(9)] +
+                [(tx + 0.62 * math.cos(a), ty + 0.62 * math.sin(a), 0.08, 0.24, (1.5, 1.5, 0.8)) for a in (0.2, 1.5, 2.7, 3.9, 5.2)], bark, 0.06)
     for a, h, l in ((0.6, 1.9, 1.1), (2.4, 2.0, 1.0), (4.4, 1.8, 1.1)):
-        beam((0, 0.2, h - 0.4), (l * math.cos(a), 0.2 + l * math.sin(a), h + 0.5), 0.2, bark)
+        beam((tx, ty, h - 0.4), (tx + l * math.cos(a), ty + l * math.sin(a), h + 0.5), 0.2, bark)
     rnd = random.Random(2)
     for i in range(17):
         a, q = i * 2.4, math.sqrt((i + 0.5) / 17)
-        ball(1.5 * q * math.cos(a), 0.2 + 1.5 * q * math.sin(a), 3.05 - 0.75 * q * q + rnd.uniform(-0.1, 0.1), rnd.uniform(0.55, 0.75), mat(('#4E9450', '#5FA84F', '#74BB58')[i % 3], 0.95), (1, 1, 0.82), 2)
-    scatter(line, 3, 40, lambda x, y, q: tree(x, y, 0, q.uniform(1.5, 2.5), 'round' if q.random() < 0.7 else 'pine'), [(0, 0.2, 0.95)])
+        ball(tx + 1.5 * q * math.cos(a), ty + 1.5 * q * math.sin(a), 3.05 - 0.75 * q * q + rnd.uniform(-0.1, 0.1), rnd.uniform(0.55, 0.75), mat(('#4E9450', '#5FA84F', '#74BB58')[i % 3], 0.95), (1, 1, 0.82), 2)
+    # Dallardan sarkan fenerler
+    for i in range(6):
+        a = i * math.tau / 6 + 0.3
+        x, y = tx + 1.35 * math.cos(a), ty + 1.35 * math.sin(a)
+        beam((x, y, 2.3), (x, y, 1.75), 0.012, mat(WOOD_D))
+        ball(x, y, 1.68, 0.085, lamp_mat(), detail=2)
+    # Ortada çiçekli göbek
+    cyl(0, 0, 0.0, 0.4, 0.05, mat(STONE), 0.37, 18, smooth=False)
+    cyl(0, 0, 0.05, 0.33, 0.02, mat('#6FB04C', 0.95), sides=16)
+    for i in range(11):
+        a = i * 2.4
+        q = 0.28 * math.sqrt(i / 11)
+        ball(q * math.cos(a), q * math.sin(a), 0.1, 0.045, mat(('#FF7FA5', '#FFD34E', '#FFFFFF')[i % 3]), detail=1)
+    greenery(line, free, low, 3, 56, lambda x, y, q: tree(x, y, 0, q.uniform(1.3, 2.1), 'round' if q.random() < 0.8 else 'pine'), flowers)
+    return shallows(line)
 
+
+# --- Bulutların altında kalan adalar -------------------------------------------------
 
 def crystals():
     """Kristal Kayalıklar."""
@@ -242,6 +337,38 @@ def _boat():
     mesh([(0, -0.03, 0.76), (0, -0.03, 0.22), (0.04, -0.36, 0.2)], [(0, 1, 2)], mat(RED, 0.95))
 
 
+def _skiff():
+    """Adalar arasındaki kürekli kayık. Köydeki boyuyla çizilir; güvertesi z=0,16'dadır."""
+    n, rim, keel = 12, [], []
+    for i in range(n * 2):
+        t = i / n * math.pi
+        x, y = 0.3 * math.sin(t) ** 0.8 if math.sin(t) >= 0 else -0.3 * (-math.sin(t)) ** 0.8, 0.74 * math.cos(t)
+        rim.append((x, y, 0.27 + 0.15 * abs(math.cos(t)) ** 3))
+        keel.append((x * 0.62, y * 0.82, -0.07))
+    k = len(rim)
+    mesh(rim + keel, [(i, i + k, (i + 1) % k + k, (i + 1) % k) for i in range(k)], mat('#A8653A', 0.9), 0, True)
+    inner = [(x * 0.86, y * 0.9, z - 0.01) for x, y, z in rim]
+    low = [(x * 0.7, y * 0.82, 0.15) for x, y, _ in rim]
+    mesh(rim + inner, [(i, (i + 1) % k, (i + 1) % k + k, i + k) for i in range(k)], mat(WOOD_L), 0, False)
+    mesh(inner + low, [(i, (i + 1) % k, (i + 1) % k + k, i + k) for i in range(k)], mat(WOOD_D), 0, False)
+    mesh(low, [tuple(range(k))], mat(WOOD_L))
+    for y in (-0.36, 0.3):
+        box(0, y, 0.2, 0.46, 0.12, 0.03, mat('#C48A55'), 0.006)
+    for s in (-1, 1):
+        beam((s * 0.2, 0.02, 0.3), (s * 0.66, 0.16, -0.02), 0.03, mat(WOOD_D))
+        box(s * 0.7, 0.17, -0.05, 0.13, 0.05, 0.03, mat(WOOD_L), 0.006)
+    # Burnunda fener
+    beam((0, -0.68, 0.36), (0, -0.74, 0.72), 0.03, mat(WOOD_D))
+    ball(0, -0.76, 0.7, 0.055, mat('#FFE9BD', emit=0.5), detail=2)
+
+
+def _cargo():
+    """Kayığın taşıdığı çuval ve sandık."""
+    for x, y, s, c in ((-0.09, 0.14, 1.5, '#D9B36C'), (0.1, 0.1, 1.3, '#C9A25A'), (0.0, -0.1, 1.4, '#D9B36C')):
+        sack(x, y, 0.16, s, c)
+    crate_of(0.0, -0.3, 0.2, '#FFC93A')
+
+
 def _mill():
     for i in range(4):
         before = set(bpy.data.objects)
@@ -251,5 +378,5 @@ def _mill():
 
 
 LIFE = [('gull', _gull, (0, 0, 0)), ('gull_wing_l', lambda: _gull_wing(-1), (0, 0, 0)), ('gull_wing_r', lambda: _gull_wing(1), (0, 0, 0)),
-        ('boat', _boat, (0, 0, 0)), ('mill', _mill, (0, 0, 0)),
+        ('boat', _boat, (0, 0, 0)), ('skiff', _skiff, (0, 0, 0)), ('cargo', _cargo, (0, 0, 0)), ('mill', _mill, (0, 0, 0)),
         ('puff', lambda: ball(0, 0, 0, 0.1, mat('#FFFFFF', 1.0, emit=0.15), detail=2), (0, 0, 0))]

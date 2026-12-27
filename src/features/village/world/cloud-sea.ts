@@ -1,10 +1,12 @@
 import { DynamicDrawUsage, Group, InstancedMesh, MathUtils, Object3D } from 'three';
 
+import type { IslandId } from '@/shared/types';
+
 import { HOME, placeClouds, RIM, SHAPES } from './cloud-plan';
 import type { WorldMaterials } from './materials';
 import type { MeshPart } from './models';
 import { MODEL_SCALE } from './read-model';
-import { regionPlaces } from './regions';
+import { isClosed, regionPlaces } from './regions';
 
 const PART_SECONDS = 2.6;
 /** Dağılan bulutun gittiği uzaklık. */
@@ -23,11 +25,15 @@ export class CloudSea {
   constructor(
     parts: readonly MeshPart[],
     materials: WorldMaterials,
+    open: readonly IslandId[],
     private readonly still: boolean
   ) {
     this.covers.set(RIM, { now: 1, target: 1 });
     this.covers.set(HOME, { now: 0, target: 0 });
-    for (const { id, open } of regionPlaces) this.covers.set(id, { now: open ? 0 : 1, target: open ? 0 : 1 });
+    for (const place of regionPlaces) {
+      const cover = isClosed(place, open) ? 1 : 0;
+      this.covers.set(place.id, { now: cover, target: cover });
+    }
     this.meshes = SHAPES.map((name, shape) => {
       const { geometry } = parts.find((part) => part.name === name) as MeshPart;
       const count = this.clouds.filter((cloud) => cloud.shape === shape).length;
@@ -52,11 +58,29 @@ export class CloudSea {
     if (cover) cover.target = 0;
   }
 
+  /** Açılan adanın bulutları dağılır, kapananınkiler geri toplanır. */
+  setOpen(open: readonly IslandId[]): void {
+    for (const place of regionPlaces) {
+      const cover = this.covers.get(place.id);
+      if (!cover) continue;
+      cover.target = isClosed(place, open) ? 1 : 0;
+      if (this.still) cover.now = cover.target;
+    }
+    if (this.still) this.place();
+  }
+
+  /** Bölge bütünüyle örtüldü mü? */
+  hides(id: string): boolean {
+    return this.covers.get(id)?.now === 1;
+  }
+
   update(delta: number): void {
     if (this.still) return;
     this.time += delta;
+    const step = delta / PART_SECONDS;
     for (const cover of this.covers.values()) {
-      if (cover.now > cover.target) cover.now = Math.max(cover.target, cover.now - delta / PART_SECONDS);
+      const { now, target } = cover;
+      cover.now = now > target ? Math.max(target, now - step) : Math.min(target, now + step);
     }
     this.place();
   }

@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
+import { ISLAND_BUILDINGS } from '@/engine';
 import { buildingInfo } from '@/shared/finance/building-info';
 import { missingPlan } from '@/shared/finance/building-need';
 import { pictureOf } from '@/shared/finance/pictures';
@@ -18,11 +19,11 @@ interface BuildingGridProps {
   detail?: (type: BuildingType) => string | undefined;
 }
 
-/** On bir binanın verilen köydeki hâli ve seviyesi. */
+/** Açık adalardaki binaların verilen köydeki hâli ve seviyesi. Seviyesi olmayan Posta Kulesi görünmez. */
 export function BuildingGrid({ village, detail }: BuildingGridProps) {
   return (
     <View style={styles.grid}>
-      {(Object.keys(buildingInfo) as BuildingType[]).map((type) => {
+      {village.islands.flatMap((island) => ISLAND_BUILDINGS[island]).filter((type) => type !== 'post').map((type) => {
         const state = village.buildings[type];
         const missing = missingPlan(state);
         const text = detail?.(type);

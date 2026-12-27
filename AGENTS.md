@@ -33,7 +33,7 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## Ekip kuralları
 
-InveStory (uygulamadaki adıyla Dragon's Haven) gelir, gider, yatırım ve birikimi 3D bir köye dönüştürür. Projeyi Yunus Emre, Sena ve Rana geliştirir. Katmanlar ve para kuralları `docs/TECHNICAL_ARCHITECTURE.md`, sıradaki işler `docs/PRODUCT_ROADMAP.md` dosyasındadır. Yeni ada, karakter ya da otomatik kayıt işine başlamadan önce `docs/GAME_DESIGN.md` okunur; oradaki kurallar henüz kodda değildir.
+InveStory gelir, gider, yatırım ve birikimi 3D bir köye dönüştürür. Projeyi Yunus Emre, Sena ve Rana geliştirir. Katmanlar ve para kuralları `docs/TECHNICAL_ARCHITECTURE.md`, sıradaki işler `docs/PRODUCT_ROADMAP.md` dosyasındadır. Yeni ada, karakter ya da otomatik kayıt işine başlamadan önce `docs/GAME_DESIGN.md` okunur; neyin bittiği yol haritasında işaretlidir.
 
 ### Klasör sahipleri
 
@@ -42,7 +42,7 @@ InveStory (uygulamadaki adıyla Dragon's Haven) gelir, gider, yatırım ve birik
 | `src/features/village` | Yunus Emre |
 | `src/engine` | Sena |
 | `src/features/investments` | Rana |
-| `src/features/wallet`, `src/features/goals`, `src/features/auth`, `src/features/history`, `supabase`, `src/shared`, `src/app`, `assets/models`, `tools/models`, `docs`, `package.json` ve diğer ayar dosyaları | Ortak |
+| `src/features/wallet`, `src/features/goals`, `src/features/auth`, `src/features/history`, `src/features/post`, `supabase`, `src/shared`, `src/app`, `assets/models`, `tools/models`, `tools/mail`, `docs`, `package.json` ve diğer ayar dosyaları | Ortak |
 
 ### Binalar
 
@@ -59,15 +59,17 @@ Köydeki binalar 3D modeldir ve `tools/models` içindeki kodla üretilir. `asset
 
 - `src/app` dosyaları ince kalır: ekranı `src/features` altından dışa aktarır, mantık içermez.
 - Tutarlar kuruş cinsinden tam sayıdır (`Kurus`). TL'ye yalnızca ekranda gösterirken çevir.
-- Ekranlar kayıtları `useFinance()` ile okur ve yazar. AsyncStorage, Supabase ya da `@/shared/storage` doğrudan çağrılmaz.
+- Ekranlar kayıtları `useFinance()` ile okur ve yazar. AsyncStorage, Supabase ya da `@/shared/storage` doğrudan çağrılmaz. Hesap ve eşitleme `src/shared/account` içindedir.
 - Para hesabı `src/engine` içinde yapılır; ekran ve 3D sahne yalnızca sonucu gösterir.
 - Sekme değişikliği iki dosyada yapılır: `src/shared/ui/app-tabs.tsx` ve `app-tabs.web.tsx`.
 - 3D modeller `assets/models/manifest.ts`, resimleri `assets/images/places/manifest.ts` üzerinden kullanılır.
-- Ekranlar `@/shared/ui` parçalarıyla kurulur: sekmeler `SceneScreen`, formlar `FormSheet`, düğmeler `ActionButton`. Renk ve boşluk `@/shared/theme/theme` içinden gelir, ekrana elle renk yazılmaz.
+- Ekranlar `@/shared/ui` parçalarıyla kurulur: sekmeler `SceneScreen`, formlar `FormSheet`, düğmeler `ActionButton`. Geniş ekranda yana geçecek kartlar `SceneScreen` içindeki `aside` ile verilir. Renk ve boşluk `@/shared/theme/theme` içinden gelir, ekrana elle renk yazılmaz.
 - Kalın yazı `fontWeight` ile değil `ThemedText` türüyle verilir (`heading`, `smallBold`); yazı tipinin kalını ayrı dosyadır.
 - Bütçe ve özet takvim ayına göre değil, kullanıcının seçtiği döneme göre hesaplanır. Dönemi `useFinance()` verir; tarih kesmek için `@/engine` içindeki dönem fonksiyonlarını kullan.
 - Kayıt olmayan tercihler (köyün adı, dönemin başladığı gün) `usePreferences()` ile okunur ve yazılır.
-- Kayıtlara yeni alan ekleyince `src/shared/storage/backup.ts` içindeki denetime de ekle, yoksa yedekten geri gelmez.
+- Harcama kategorisinin adası `@/engine` içindeki `islandOf` ile bulunur. Formlarda yalnızca açık adaların kategorileri çıkar; listeyi `useFinance()` içindeki `categories` verir.
+- Ekstre ve mailden gelen satır önce taslak olur, kullanıcı onaylamadan kayda dönüşmez.
+- Kayıtlara yeni alan ekleyince `src/shared/storage/backup.ts` içindeki denetime de ekle ve `VERSION` sayısını artır. Yoksa alan yedekten ve hesaptan geri gelmez, eski sürüm de yeni köyün üstüne yazar.
 
 ### Branch kuralları
 

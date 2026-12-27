@@ -1,0 +1,12 @@
+project_id = "investory"
+
+# Fonksiyon kendi denetimini yapar: Resend imzasını ve posta kutusunun anahtarını kontrol eder.
+[functions.mailbox]
+verify_jwt = false
+
+[auth]
+minimum_password_length = 8
+
+# Mail göndermek için kendi alan adımız yok; onay açık olursa hesap açılamaz. Alan adı alınınca `true` yap.
+[auth.email]
+enable_confirmations = false

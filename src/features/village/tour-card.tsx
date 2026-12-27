@@ -50,7 +50,7 @@ export function TourCard({ step, onStep, onFinish }: TourCardProps) {
 
 /** Son adım: köyün adı ve ilk hesabın içindeki para. İkisi de boş bırakılabilir. */
 function Setup({ onFinish }: { onFinish: () => void }) {
-  const { balances, save } = useFinance();
+  const { today, balances, save } = useFinance();
   const { preferences, update } = usePreferences();
   const [name, setName] = useState(preferences?.villageName ?? '');
   const [money, setMoney] = useState('');
@@ -71,8 +71,9 @@ function Setup({ onFinish }: { onFinish: () => void }) {
     setBusy(true);
     setFailed(false);
     try {
-      if (asksMoney && amount?.kurus) {
-        await save('accounts', { ...account, openingBalanceKurus: amount.kurus });
+      if (asksMoney && amount && amount.kurus !== null) {
+        // Yazılan para bugünün parasıdır; sonradan okutulan eski ekstre onu yeniden azaltmasın.
+        await save('accounts', { ...account, openingBalanceKurus: amount.kurus, openingDate: today });
       }
       await update({ villageName: name.trim() });
       onFinish();

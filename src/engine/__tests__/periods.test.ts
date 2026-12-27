@@ -74,6 +74,7 @@ describe('geçmiş dönemler', () => {
     ].map((item) => ({ ...item, accountId: 'bank' })),
     transfers: [],
     budgets: [{ id: 'b', category: 'market', limitKurus: 100_000, month: '2026-10' }],
+    sales: [],
     investments: [
       { id: 'old', name: 'Altın', kind: 'gold', costKurus: 50_000, currentValueKurus: 90_000, purchasedAt: '2024-01-01' },
       { id: 'new', name: 'Fon', kind: 'fund', costKurus: 50_000, currentValueKurus: 1, purchasedAt: '2026-11-20', accountId: 'bank' },
@@ -84,6 +85,8 @@ describe('geçmiş dönemler', () => {
       { id: 't1', building: 'bank', targetKurus: 200_000, fromKurus: 0, since: '2026-10-15' },
       { id: 't2', building: 'investment', targetKurus: 150_000, fromKurus: 50_000, since: '2026-10-15' },
     ],
+    payments: [],
+    islands: [],
     startDay: 15,
     today: '2026-12-26',
   };

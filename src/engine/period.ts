@@ -9,6 +9,11 @@ export function dayOf(now: Timestamp): DateString {
   return new Date(Date.parse(now) + TURKEY_UTC_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+/** Türkiye'de sıradaki güne kalan milisaniye; hiçbir zaman 0 değildir. */
+export function untilNextDay(now: Timestamp): number {
+  return DAY_MS - ((Date.parse(now) + TURKEY_UTC_OFFSET_MS) % DAY_MS);
+}
+
 /** `2026-12` ve `1` → `2027-01` */
 export function addPeriods(period: PeriodKey, count: number): PeriodKey {
   const index = periodIndex(period) + count;
@@ -60,4 +65,8 @@ export function isWithinDays(date: DateString, today: DateString, days: number):
 
 export function dayBefore(date: DateString): DateString {
   return new Date(Date.parse(date) - DAY_MS).toISOString().slice(0, 10);
+}
+
+export function dayAfter(date: DateString): DateString {
+  return new Date(Date.parse(date) + DAY_MS).toISOString().slice(0, 10);
 }

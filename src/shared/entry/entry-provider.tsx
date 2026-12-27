@@ -1,4 +1,4 @@
-import { usePathname, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import {
   createContext,
   useContext,
@@ -10,9 +10,8 @@ import {
   type SetStateAction,
 } from 'react';
 
-import { VillageAvatar } from '@/shared/avatar/village-avatar';
 import { useFinance } from '@/shared/finance/finance-provider';
-import type { Transaction, TransactionCategory, Transfer } from '@/shared/types';
+import type { Kurus, Transaction, TransactionCategory, Transfer } from '@/shared/types';
 
 import { ContributionForm } from './contribution-form';
 import { QuickActions } from './quick-actions';
@@ -21,8 +20,15 @@ import { TransferForm } from './transfer-form';
 
 export type Entry =
   | { kind: 'income' | 'expense'; transaction?: Transaction; category?: TransactionCategory }
+  /** Cümleyle anlatılan gelir ya da gider. */
+  | { kind: 'sentence' }
+  /** Dökümü bilinmeyen kart harcaması, tek kayıt olarak. */
+  | { kind: 'card-gap'; accountId: string; amountKurus: Kurus }
   | { kind: 'transfer'; transfer?: Transfer }
+  /** Bir hedefe ya da yaklaşan ödemeye. */
   | { kind: 'saving'; goalId?: string }
+  /** Ekstre okutma, Posta Kulesi'nde. */
+  | { kind: 'statement' }
   | { kind: 'investment' };
 
 type OpenEntry = (entry: Entry) => void;
@@ -33,18 +39,19 @@ const HideContext = createContext<Dispatch<SetStateAction<boolean>> | null>(null
 /** İşlem formlarını her ekranın üstünde açar ve hızlı işlem düğmesini gösterir. */
 export function EntryProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const pathname = usePathname();
   const { records } = useFinance();
   const [entry, setEntry] = useState<Entry | null>(null);
   const [actionsHidden, setActionsHidden] = useState(false);
   const goals = records?.goals ?? [];
-  const hasGoal = goals.length > 0;
+  const payments = records?.payments.filter(({ paidOn }) => paidOn === undefined) ?? [];
+  const hasGoal = goals.length + payments.length > 0;
   const canTransfer = (records?.accounts.length ?? 0) > 1;
 
   const open = useMemo<OpenEntry>(
     () => (next) => {
       // Yatırım formu Yatırımlar ekranına aittir. Hedef ve ikinci hesap yoksa önce onlar eklenir.
       if (next.kind === 'investment') router.navigate('/investments?add=1');
+      else if (next.kind === 'statement') router.navigate('/post');
       else if (next.kind === 'saving' && !hasGoal) router.navigate('/goals');
       else if (next.kind === 'transfer' && !canTransfer) router.navigate('/wallet');
       else setEntry(next);
@@ -59,8 +66,6 @@ export function EntryProvider({ children }: { children: ReactNode }) {
       {records && !actionsHidden && (
         <QuickActions onSelect={open} hasGoal={hasGoal} canTransfer={canTransfer} />
       )}
-      {/* Diğer ekranlarda düğme `SceneScreen` içindedir. */}
-      {records && !actionsHidden && pathname === '/' && <VillageAvatar />}
       {(entry?.kind === 'income' || entry?.kind === 'expense') && (
         <TransactionForm
           type={entry.kind}
@@ -69,9 +74,11 @@ export function EntryProvider({ children }: { children: ReactNode }) {
           onClose={close}
         />
       )}
+      {entry?.kind === 'sentence' && <TransactionForm type="expense" bySentence onClose={close} />}
+      {entry?.kind === 'card-gap' && <TransactionForm type="expense" cardGap={entry} onClose={close} />}
       {entry?.kind === 'transfer' && <TransferForm transfer={entry.transfer} onClose={close} />}
       {entry?.kind === 'saving' && (
-        <ContributionForm goals={goals} goalId={entry.goalId} onClose={close} />
+        <ContributionForm goals={goals} payments={payments} goalId={entry.goalId} onClose={close} />
       )}
     </EntryContext>
   );

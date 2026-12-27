@@ -28,32 +28,41 @@ export function AccountList({ balances, onSelect, onAdd }: AccountListProps) {
     bank: buildingPicture('bank', village),
     savings: pilePictures.other,
     investment: pilePictures.stock,
+    card: buildingPicture('post', village),
   };
 
   return (
     <View style={styles.grid}>
-      {balances.map(({ account, balanceKurus }) => (
-        <Pressable
-          key={account.id}
-          accessibilityRole="button"
-          accessibilityLabel={`${account.name}, ${accountKindLabels[account.kind]}, ${formatTl(balanceKurus)}`}
-          accessibilityHint="Hesabı düzenler"
-          onPress={() => onSelect(account)}
-          style={({ pressed }) => [styles.cell, pressed && styles.pressed]}>
-          <ThemedView type="backgroundElement" style={[styles.tile, { borderColor: theme.border }]}>
-            <Image source={pictures[account.kind].source} accessible={false} style={styles.picture} />
-            <ThemedText type="smallBold" numberOfLines={1} style={styles.name}>
-              {account.name}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {accountKindLabels[account.kind]}
-            </ThemedText>
-            <ThemedText type="heading" themeColor={balanceKurus < 0 ? 'danger' : 'text'}>
-              {formatTl(balanceKurus)}
-            </ThemedText>
-          </ThemedView>
-        </Pressable>
-      ))}
+      {balances.map(({ account, balanceKurus }) => {
+        // Kartın eksi bakiyesi beklenen bir borçtur, uyarı gibi görünmez.
+        const debt = account.kind === 'card' && balanceKurus < 0;
+        // Artıda görünen kartın çoğunlukla ödemesi kayıtlı, harcamaları değildir.
+        const unread = account.kind === 'card' && balanceKurus > 0;
+        const label = debt ? 'Kart borcu' : unread ? 'Ekstresi eksik olabilir' : accountKindLabels[account.kind];
+        const amount = formatTl(debt ? -balanceKurus : balanceKurus);
+        return (
+          <Pressable
+            key={account.id}
+            accessibilityRole="button"
+            accessibilityLabel={`${account.name}, ${label}, ${amount}`}
+            accessibilityHint="Hesabı düzenler"
+            onPress={() => onSelect(account)}
+            style={({ pressed }) => [styles.cell, pressed && styles.pressed]}>
+            <ThemedView type="backgroundElement" style={[styles.tile, { borderColor: theme.border }]}>
+              <Image source={pictures[account.kind].source} accessible={false} style={styles.picture} />
+              <ThemedText type="smallBold" numberOfLines={1} style={styles.name}>
+                {account.name}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {label}
+              </ThemedText>
+              <ThemedText type="heading" themeColor={balanceKurus < 0 && !debt ? 'danger' : 'text'}>
+                {amount}
+              </ThemedText>
+            </ThemedView>
+          </Pressable>
+        );
+      })}
       <Pressable
         accessibilityRole="button"
         onPress={onAdd}

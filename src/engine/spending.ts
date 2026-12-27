@@ -7,13 +7,22 @@ import type {
   TransactionCategory,
 } from '@/shared/types';
 
-import { NEAR_LIMIT_PERCENT } from './constants';
+import { LUMP_SUM_CATEGORIES, NEAR_LIMIT_PERCENT } from './constants';
+import { preparedFor, type PreparedRecords } from './payments';
 import { isInPeriod } from './period';
 
+export interface SpendingRecords extends PreparedRecords {
+  transactions: readonly Transaction[];
+  budgets: readonly Budget[];
+}
+
 export interface SpendingSummary {
+  /** İadeler düşülmüş harcama. İade harcamadan fazlaysa 0. */
   spentKurus: Kurus;
   /** `null` ise bütçe konmamıştır, ekran "bütçe belirle" uyarısı gösterir. */
   budgetKurus: Kurus | null;
+  /** Bütçenin, bu dönem ödenen yaklaşan ödeme için önceden ayrılmış kısmı. Yoksa 0. */
+  preparedKurus: Kurus;
   /** Bütçeden kalan. Bütçe yoksa ya da aşıldıysa 0. */
   savedKurus: Kurus;
   /** Bütçeyi aşan tutar. Bütçe yoksa ya da aşılmadıysa 0. */
@@ -53,11 +62,47 @@ export function withBudget(
   return [...others, limitKurus === null ? { ...entry, ended: true } : entry];
 }
 
+/** Kaydın gidere etkisi: gider artı, iade eksi, gelir 0. */
+export function expenseOf({ type, refund, amountKurus }: Transaction): Kurus {
+  if (type === 'income') return 0;
+  return refund ? -amountKurus : amountKurus;
+}
+
+/** Kategorinin dönemdeki harcaması, iadeler düşülmüş. Geçen dönemin iadesi harcamayı eksiye indirmez. */
+export function spentIn(
+  category: TransactionCategory,
+  transactions: readonly Transaction[],
+  period: PeriodKey,
+  startDay: number
+): Kurus {
+  const spent = transactions.reduce(
+    (sum, item) =>
+      item.category === category && isInPeriod(item.date, period, startDay) ? sum + expenseOf(item) : sum,
+    0
+  );
+  return Math.max(0, spent);
+}
+
+/**
+ * Binanın ölçüldüğü harcama ve bütçe: önceden ayrılmış para ikisinden de çıkar. 12.000 TL'lik hazırlıklı
+ * kasko, 500 TL'lik bütçenin yanında hiç yokmuş gibi ölçülür.
+ */
+export function measuredSpending({
+  spentKurus,
+  budgetKurus,
+  preparedKurus,
+}: SpendingSummary): { spent: Kurus; limit: Kurus | null } {
+  return {
+    spent: Math.max(0, spentKurus - preparedKurus),
+    limit: budgetKurus === null ? null : budgetKurus - preparedKurus,
+  };
+}
+
 function statusFor(category: TransactionCategory, spent: Kurus, limit: Kurus | null): BudgetStatus {
   if (limit === null) return 'no-budget';
   if (spent > limit) return 'over-limit';
   // Kira dönemin başında bütçenin çoğunu alır; bu bir uyarı değildir.
-  if (category === 'housing') return 'on-track';
+  if (LUMP_SUM_CATEGORIES.includes(category)) return 'on-track';
   // Bölme yerine çarpma: sıfıra bölme ve yuvarlama hatası olmaz.
   return spent > 0 && spent * 100 >= limit * NEAR_LIMIT_PERCENT ? 'near-limit' : 'on-track';
 }
@@ -65,25 +110,25 @@ function statusFor(category: TransactionCategory, spent: Kurus, limit: Kurus | n
 /** Bir kategorinin verilen dönemdeki harcaması ve bütçe durumu. */
 export function spendingSummary(
   category: TransactionCategory,
-  transactions: readonly Transaction[],
-  budgets: readonly Budget[],
+  records: SpendingRecords,
   period: PeriodKey,
   startDay: number
 ): SpendingSummary {
-  const spentKurus = transactions.reduce(
-    (sum, item) =>
-      item.type === 'expense' && item.category === category && isInPeriod(item.date, period, startDay)
-        ? sum + item.amountKurus
-        : sum,
-    0
-  );
-  const budgetKurus = budgetFor(category, budgets, period)?.limitKurus ?? null;
+  const spentKurus = spentIn(category, records.transactions, period, startDay);
+  const preparedKurus = preparedFor(category, records, period, startDay);
+  const limitKurus = budgetFor(category, records.budgets, period)?.limitKurus ?? null;
+  // Bütçesi olmayan binada hazırlıklı ödeme, o dönemin bütçesinin tamamıdır.
+  const budgetKurus =
+    limitKurus === null && preparedKurus === 0 ? null : (limitKurus ?? 0) + preparedKurus;
   const remaining = budgetKurus === null ? 0 : budgetKurus - spentKurus;
-  return {
+  const summary: SpendingSummary = {
     spentKurus,
     budgetKurus,
+    preparedKurus,
     savedKurus: Math.max(0, remaining),
     overBudgetKurus: Math.max(0, -remaining),
-    status: statusFor(category, spentKurus, budgetKurus),
+    status: 'no-budget',
   };
+  const { spent, limit } = measuredSpending(summary);
+  return { ...summary, status: statusFor(category, spent, limit) };
 }

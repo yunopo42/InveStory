@@ -51,13 +51,18 @@ export function placeClouds(): Cloud[] {
 
   for (const { id, x, y, half } of regionPlaces) {
     const radius = half * Math.SQRT2;
+    // Büyük ada daha çok bulut ister.
+    const wide = radius / 3.2;
     // Ortası seyrek kalır ki adanın en yüksek yeri bulutların arasından görünsün.
-    for (const [part, count, height] of [[0.42, 5, 0.7], [0.8, 11, 0.5], [1.18, 15, 0.1]]) {
+    for (const [part, usual, height] of wide > 1.3
+      ? [[0.16, 2, 0.8], [0.46, 5, 0.7], [0.76, 8, 0.45], [1.04, 11, 0.1]]
+      : [[0.42, 5, 0.7], [0.8, 11, 0.5], [1.18, 15, 0.1]]) {
+      const count = Math.round(usual * wide);
       const start = random() * Math.PI;
       for (let i = 0; i < count; i += 1) {
         const angle = start + ((i + between(-0.25, 0.25)) / count) * Math.PI * 2;
         const reach = radius * part * between(0.9, 1.1);
-        add(id, x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, height + between(-0.2, 0.3), between(1.25, 1.85), { x, y });
+        add(id, x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, height + between(-0.2, 0.3), between(1.25, 1.85) * Math.sqrt(wide), { x, y });
       }
     }
   }
@@ -65,8 +70,8 @@ export function placeClouds(): Cloud[] {
   for (const [scale, count, size] of [[1, 46, 2.4], [1.17, 42, 3.4], [1.42, 38, 4.8], [1.78, 34, 6.6]]) {
     for (let i = 0; i < count; i += 1) {
       const angle = ((i + between(-0.3, 0.3)) / count) * Math.PI * 2;
-      const right = Math.cos(angle) * 21 * scale;
-      const depth = Math.sin(angle) * 29 * scale - 1;
+      const right = Math.cos(angle) * 21 * scale + 1.4;
+      const depth = Math.sin(angle) * 32 * scale + 3.2;
       const x = (right - depth) * Math.SQRT1_2;
       const y = (right + depth) * Math.SQRT1_2;
       add(RIM, x, y, between(-0.2, 0.6), size * between(0.85, 1.2), { x: 0, y: 0 });
